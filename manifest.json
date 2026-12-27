@@ -1,0 +1,10 @@
+{
+  "name": "وصلّي - منصة التوصيل السريع",
+  "short_name": "وصلّي",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#059669",
+  "dir": "rtl",
+  "lang": "ar"
+}
