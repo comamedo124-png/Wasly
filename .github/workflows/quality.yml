@@ -1,0 +1,67 @@
+name: Wasly quality checks
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    name: HTML and JavaScript syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Extract inline JavaScript
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class ScriptExtractor(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.in_inline_script = False
+                  self.current = []
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      self.in_inline_script = "src" not in attrs
+                      self.current = []
+
+              def handle_data(self, data):
+                  if self.in_inline_script:
+                      self.current.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.in_inline_script:
+                      self.scripts.append("".join(self.current))
+                      self.in_inline_script = False
+                      self.current = []
+
+          source = Path("index.html")
+          if not source.is_file():
+              raise SystemExit("index.html is missing")
+
+          parser = ScriptExtractor()
+          parser.feed(source.read_text(encoding="utf-8"))
+          if not parser.scripts or not any(s.strip() for s in parser.scripts):
+              raise SystemExit("No inline JavaScript found in index.html")
+
+          Path("/tmp/wasly-inline.js").write_text(
+              "\n;\n".join(parser.scripts), encoding="utf-8"
+          )
+          print(f"Extracted {len(parser.scripts)} inline script block(s)")
+          PY
+
+      - name: Check JavaScript syntax
+        run: node --check /tmp/wasly-inline.js
