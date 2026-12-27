@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>وصلّي | منصة التوصيل السريع</title>
   <meta name="theme-color" content="#059669" />
+  <meta name="description" content="وصلّي — اطلب من المطاعم والسوبرماركت والصيدليات وتابع طلبك بسهولة." />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,6 +19,10 @@
     body { font-family: 'Cairo', sans-serif; background-color: #f8fafc; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    body { padding-bottom: max(5.5rem, env(safe-area-inset-bottom)); }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #10b981; outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior:auto !important; transition:none !important; } }
+
   </style>
 </head>
 <body class="text-slate-800 pb-20 md:pb-6">
@@ -43,6 +50,7 @@
         <button data-tab="admin" onclick="switchTab('admin')" class="nav-btn px-4 py-2 rounded-lg transition">الإدارة</button>
       </nav>
 
+      <button id="installWaslyButton" onclick="installWaslyApp()" class="hidden text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl">تثبيت التطبيق</button>
       <!-- Cart Button -->
       <button onclick="openCart()" class="relative bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-3.5 py-2 rounded-xl flex items-center gap-2 font-bold text-sm transition">
         <i data-lucide="shopping-bag" class="w-5 h-5"></i>
@@ -101,6 +109,10 @@
         <div id="trendingGrid" class="flex gap-3 overflow-x-auto no-scrollbar pb-2"></div>
       </div>
 
+      <section id="productSearchSection" class="hidden space-y-3" aria-live="polite">
+        <div class="flex items-center justify-between"><h3 class="font-extrabold text-lg">نتائج المنتجات</h3><span id="productSearchCount" class="text-xs text-slate-500"></span></div>
+        <div id="productSearchGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </section>
       <!-- Stores Grid -->
       <div>
         <div class="flex items-center justify-between mb-3">
@@ -923,6 +935,39 @@
     updateCartBadge();
     initSupabase();
     switchTab('home');
+    // Frontend improvements; backend integration intentionally deferred.
+    const waslyOriginalRenderHome = renderHome;
+    renderHome = function() {
+      waslyOriginalRenderHome();
+      const q = (document.getElementById("searchInput")?.value || "").trim().toLocaleLowerCase("ar-EG");
+      const section = document.getElementById("productSearchSection");
+      const grid = document.getElementById("productSearchGrid");
+      if (!section || !grid) return;
+      if (q.length < 2) { section.classList.add("hidden"); grid.innerHTML = ""; return; }
+      const matches = state.products.filter(p => {
+        const store = state.stores.find(s => s.id === p.store_id);
+        return [p.name, p.description, store?.name].some(v => String(v || "").toLocaleLowerCase("ar-EG").includes(q));
+      }).slice(0, 18);
+      document.getElementById("productSearchCount").textContent = matches.length + " منتج";
+      grid.innerHTML = matches.length ? matches.map(p => {
+        const store = state.stores.find(s => s.id === p.store_id);
+        const card = document.createElement("article");
+        card.className = "bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3";
+        const info = document.createElement("div"); info.className = "min-w-0";
+        const name = document.createElement("h4"); name.className = "font-bold text-sm"; name.textContent = p.name || "منتج";
+        const shop = document.createElement("p"); shop.className = "text-xs text-slate-500 mt-1"; shop.textContent = store?.name || "متجر";
+        const price = document.createElement("p"); price.className = "font-extrabold text-emerald-700 mt-2"; price.textContent = Number(p.price || 0).toLocaleString("ar-EG") + " ج.م";
+        info.append(name, shop, price);
+        const button = document.createElement("button"); button.type = "button"; button.className = "shrink-0 bg-emerald-600 text-white text-xs font-bold px-3 py-2.5 rounded-xl"; button.textContent = "+ أضف"; button.setAttribute("aria-label", "إضافة " + (p.name || "منتج") + " إلى السلة"); button.addEventListener("click", () => addToCart(p.id));
+        card.append(info, button); return card.outerHTML;
+      }).join("") : '<div class="sm:col-span-2 lg:col-span-3 bg-white border rounded-2xl p-6 text-center text-sm text-slate-500">لا توجد منتجات مطابقة.</div>';
+      const stores = document.getElementById("storesGrid");
+      if (stores && !stores.children.length) stores.innerHTML = '<div class="sm:col-span-2 lg:col-span-3 bg-white border border-dashed rounded-2xl p-8 text-center text-sm text-slate-500">لا توجد متاجر مطابقة. غيّر التصنيف أو كلمة البحث.</div>';
+    };
+    let waslyInstallPrompt = null;
+    window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); waslyInstallPrompt = event; const b = document.getElementById("installWaslyButton"); if (b) b.classList.remove("hidden"); });
+    async function installWaslyApp() { if (!waslyInstallPrompt) return showToast("استخدم قائمة المتصفح ثم اختر إضافة إلى الشاشة الرئيسية"); waslyInstallPrompt.prompt(); await waslyInstallPrompt.userChoice; waslyInstallPrompt = null; const b = document.getElementById("installWaslyButton"); if (b) b.classList.add("hidden"); }
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(e => console.warn("PWA cache unavailable", e)));
   </script>
 </body>
 </html>
