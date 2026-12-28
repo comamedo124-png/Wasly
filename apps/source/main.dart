@@ -181,6 +181,29 @@ class _WaslyAppState extends State<WaslyApp> {
     if (mounted) setState(() {});
   }
 
+  Future<void> updateProduct(Map<String, dynamic> product, String name, String rawPrice, String rawStock, String rawImage) async {
+    final price = double.tryParse(rawPrice);
+    final stock = int.tryParse(rawStock);
+    final imageUrl = rawImage.trim();
+    final image = Uri.tryParse(imageUrl);
+    final validImage = image != null && ['http', 'https'].contains(image.scheme) && image.host.isNotEmpty;
+    if (name.trim().length < 2 || price == null || price <= 0 || stock == null || stock < 0) {
+      throw Exception('راجع اسم المنتج والسعر والكمية.');
+    }
+    if (imageUrl.isNotEmpty && !validImage) throw Exception('رابط الصورة غير صحيح.');
+    final available = product['is_available'] == true && stock > 0 && validImage;
+    await db.from('ws_products').update({
+      'name': name.trim(),
+      'price': price,
+      'stock_quantity': stock,
+      'image_url': validImage ? imageUrl : null,
+      'is_available': available,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', product['id']);
+    await loadData();
+    if (mounted) setState(() {});
+  }
+
   Future<void> logout() async {
     await db.auth.signOut();
     user = null;
@@ -340,10 +363,13 @@ class _WaslyAppState extends State<WaslyApp> {
               : const Icon(Icons.image_not_supported),
           title: Text(p['name'].toString()),
           subtitle: Text('${money(p['price'])} · المخزون: $stock'),
-          trailing: Switch(
-            value: p['is_available'] == true,
-            onChanged: busy || (p['is_available'] != true && (stock < 1 || !hasImage)) ? null : (_) => toggleProduct(p),
-          ),
+          trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(tooltip: 'تعديل المنتج', onPressed: busy ? null : () => editProductDialog(p), icon: const Icon(Icons.edit_outlined)),
+            Switch(
+              value: p['is_available'] == true,
+              onChanged: busy || (p['is_available'] != true && (stock < 1 || !hasImage)) ? null : (_) => toggleProduct(p),
+            ),
+          ]),
         ));
       }),
     ],
@@ -369,6 +395,33 @@ class _WaslyAppState extends State<WaslyApp> {
           }
           placeOrder(name.text, phone.text, address.text, notes.text);
         }, child: const Text('إرسال الطلب')),
+      ],
+    ));
+  }
+
+  Future<void> editProductDialog(Map<String, dynamic> product) async {
+    final name = TextEditingController(text: product['name']?.toString() ?? '');
+    final price = TextEditingController(text: product['price']?.toString() ?? '');
+    final stock = TextEditingController(text: product['stock_quantity']?.toString() ?? '0');
+    final image = TextEditingController(text: product['image_url']?.toString() ?? '');
+    await showDialog<void>(context: context, builder: (context) => AlertDialog(
+      title: const Text('تعديل بيانات المنتج'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم المنتج')),
+        TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'السعر بالجنيه')),
+        TextField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الكمية في المخزون')),
+        TextField(controller: image, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'رابط الصورة')),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+        FilledButton(onPressed: busy ? null : () async {
+          try {
+            await updateProduct(product, name.text, price.text, stock.text, image.text);
+            if (context.mounted) Navigator.pop(context);
+          } catch (e) {
+            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendly(e))));
+          }
+        }, child: const Text('حفظ التعديلات')),
       ],
     ));
   }
