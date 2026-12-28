@@ -270,7 +270,7 @@ function exportOrdersCSV(){
 function editDeliveryAddress(){const next=prompt('أدخل عنوان التوصيل:',state.address);if(next&&next.trim()){state.address=next.trim();$('headerAddress').textContent=state.address;$('custAddress').value=state.address;saveCart();}}
 function handlePrescriptionUpload(){toast('رفع الروشتة سيتاح بعد تجهيز مساحة التخزين الآمنة. لم يتم حفظ الملف محليًا.');}
 function copyCoupon(code){navigator.clipboard?.writeText(code);toast('تم نسخ الكود '+code);}
-Object.assign(window,{switchTab,renderHome,setCategory,openStore,addToCart,changeQty,openCart,closeCart,applyCoupon,placeOrder,loginAdmin,loginCourier,logoutAdmin,logoutCourier,switchAdminSubTab,updateOrderStatus,addStore,addProduct,updateProductInventory,bulkAddProducts,addCoupon,deleteCoupon,exportOrdersCSV,editDeliveryAddress,handlePrescriptionUpload,copyCoupon,refreshData});
+Object.assign(window,{switchTab,renderHome,setCategory,openStore,addToCart,changeQty,openCart,closeCart,applyCoupon,placeOrder,loginAdmin,loginCourier,logoutAdmin,logoutCourier,switchAdminSubTab,renderAdminOrders,updateOrderStatus,addStore,addProduct,updateProductInventory,bulkAddProducts,addCoupon,deleteCoupon,exportOrdersCSV,editDeliveryAddress,handlePrescriptionUpload,copyCoupon,refreshData});
 db.auth.onAuthStateChange(async(_event,session)=>{if(session?.user){state.user=session.user;try{await loadRole();}catch(e){console.error(e);}}});
 (async()=>{
  try{await ensureSession();await refreshCatalog();await refreshOrders();subscribeRealtime();if(state.address){$('headerAddress').textContent=state.address;$('custAddress').value=state.address;}updateCartBadge();switchTab('home');}
