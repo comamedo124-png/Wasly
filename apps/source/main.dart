@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 const _url = String.fromEnvironment('SUPABASE_URL', defaultValue: 'https://cefoaftjqubxjeyhwnxm.supabase.co');
 const _key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY', defaultValue: 'sb_publishable_7OHpAu3Xtc2iAuWf-uggFw_7GsWX4rX');
@@ -43,11 +44,8 @@ class _WaslyAppState extends State<WaslyApp> {
   Future<void> boot() async {
     try {
       if (_role == 'customer') {
-        if (db.auth.currentSession == null) {
-          final r = await db.auth.signInAnonymously();
-          if (r.user == null) throw Exception('فعّل Anonymous Sign-ins في إعدادات Supabase Auth لبدء استخدام التطبيق كضيف.');
-        }
-        user = db.auth.currentUser;
+        // Customer experience is the exact live Wasly homepage inside WebView.
+        // The website owns its Supabase guest session and persistent cart.
       } else if (db.auth.currentSession != null) {
         await verifyRole();
       }
@@ -195,36 +193,22 @@ class _WaslyAppState extends State<WaslyApp> {
     ),
   );
 
-  Widget home() => Scaffold(
-    appBar: AppBar(
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-      actions: [
-        IconButton(onPressed: busy ? null : refresh, icon: const Icon(Icons.refresh)),
-        if (_role != 'customer') IconButton(onPressed: logout, icon: const Icon(Icons.logout)),
-      ],
-    ),
-    body: Column(children: [
-      if (error != null) Padding(padding: const EdgeInsets.all(10), child: Text(error!, style: const TextStyle(color: Colors.red))),
-      Expanded(child: _role == 'customer' ? customerBody() : staffBody()),
-    ]),
-    floatingActionButton: _role == 'customer'
-      ? FloatingActionButton.extended(
-          onPressed: cart.isEmpty ? null : checkout,
-          icon: const Icon(Icons.shopping_bag_outlined),
-          label: Text('السلة (${cart.values.fold<int>(0, (a,b) => a+b)})'),
-        )
-      : null,
-    bottomNavigationBar: _role == 'customer'
-      ? NavigationBar(
-          selectedIndex: tab,
-          onDestinationSelected: (i) => setState(() => tab = i),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.storefront), label: 'المتاجر'),
-            NavigationDestination(icon: Icon(Icons.receipt_long), label: 'طلباتي'),
-          ],
-        )
-      : null,
-  );
+  Widget home() {
+    if (_role == 'customer') return const WaslyCustomerWebHome();
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          IconButton(onPressed: busy ? null : refresh, icon: const Icon(Icons.refresh)),
+          IconButton(onPressed: logout, icon: const Icon(Icons.logout)),
+        ],
+      ),
+      body: Column(children: [
+        if (error != null) Padding(padding: const EdgeInsets.all(10), child: Text(error!, style: const TextStyle(color: Colors.red))),
+        Expanded(child: staffBody()),
+      ]),
+    );
+  }
 
   Widget customerBody() {
     if (tab == 1) return orderList(customer: true);
@@ -383,6 +367,76 @@ class _WaslyAppState extends State<WaslyApp> {
       ],
     )));
   }
+}
+
+class WaslyCustomerWebHome extends StatefulWidget {
+  const WaslyCustomerWebHome({super.key});
+
+  @override
+  State<WaslyCustomerWebHome> createState() => _WaslyCustomerWebHomeState();
+}
+
+class _WaslyCustomerWebHomeState extends State<WaslyCustomerWebHome> {
+  static const homepage = 'https://wasly-platform.pages.dev/';
+  late final WebViewController controller;
+  int progress = 0;
+  String? loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(const Color(0xfff3f7f7))
+      ..setNavigationDelegate(NavigationDelegate(
+        onProgress: (value) {
+          if (mounted) setState(() => progress = value);
+        },
+        onPageStarted: (_) {
+          if (mounted) setState(() { loadError = null; progress = 0; });
+        },
+        onPageFinished: (_) {
+          if (mounted) setState(() => progress = 100);
+        },
+        onWebResourceError: (error) {
+          if ((error.isForMainFrame ?? false) && mounted) {
+            setState(() => loadError = 'تعذر فتح وصلّي. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
+          }
+        },
+      ))
+      ..loadRequest(Uri.parse(homepage));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Stack(children: [
+        WebViewWidget(controller: controller),
+        if (progress < 100 && loadError == null)
+          Align(alignment: Alignment.topCenter, child: LinearProgressIndicator(value: progress == 0 ? null : progress / 100)),
+        if (loadError != null)
+          ColoredBox(
+            color: const Color(0xfff3f7f7),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.wifi_off_rounded, size: 48, color: Color(0xff0f766e)),
+                  const SizedBox(height: 12),
+                  Text(loadError!, textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () { setState(() { loadError = null; progress = 0; }); controller.reload(); },
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('إعادة المحاولة'),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+      ]),
+    ),
+  );
 }
 
 class LoginPage extends StatefulWidget {
