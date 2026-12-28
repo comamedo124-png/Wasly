@@ -83,7 +83,7 @@ class _WaslyAppState extends State<WaslyApp> {
     if (u == null) return;
     if (_role == 'customer') {
       final s = await db.from('sh_shops').select('*').eq('status', 'approved').eq('is_open', true).order('created_at', ascending: false);
-      final p = await db.from('ws_products').select('*').eq('is_available', true).order('created_at', ascending: false);
+      final p = await db.from('ws_products').select('*').eq('is_available', true).gt('stock_quantity', 0).order('created_at', ascending: false);
       shops = List<Map<String, dynamic>>.from(s);
       products = List<Map<String, dynamic>>.from(p);
       final o = await db.from('ws_orders').select('*,ws_order_items(*)').eq('customer_id', u.id).order('created_at', ascending: false).limit(100);
@@ -146,16 +146,37 @@ class _WaslyAppState extends State<WaslyApp> {
     finally { if (mounted) setState(() => busy = false); }
   }
 
-  Future<void> addProduct(String shopId, String name, String rawPrice) async {
+  Future<void> addProduct(String shopId, String name, String rawPrice, String rawStock, String rawImageUrl) async {
     final price = double.tryParse(rawPrice);
-    if (name.trim().length < 2 || price == null || price <= 0) throw Exception('أدخل اسم المنتج وسعرًا صحيحًا.');
-    await db.from('ws_products').insert({'shop_id': shopId, 'name': name.trim(), 'price': price, 'description': '', 'is_available': true});
+    final stock = int.tryParse(rawStock);
+    final imageUrl = rawImageUrl.trim();
+    final parsedImage = Uri.tryParse(imageUrl);
+    final validImage = parsedImage != null && (parsedImage.scheme == 'https' || parsedImage.scheme == 'http') && parsedImage.host.isNotEmpty;
+    if (name.trim().length < 2 || price == null || price <= 0 || stock == null || stock < 0) {
+      throw Exception('أدخل اسم المنتج وسعرًا وكمية مخزون صحيحة.');
+    }
+    if (imageUrl.isNotEmpty && !validImage) throw Exception('رابط الصورة غير صحيح؛ استخدم رابط HTTPS أو HTTP.');
+    await db.from('ws_products').insert({
+      'shop_id': shopId,
+      'name': name.trim(),
+      'price': price,
+      'description': '',
+      'image_url': validImage ? imageUrl : null,
+      'stock_quantity': stock,
+      'is_available': stock > 0 && validImage,
+    });
     await loadData();
     if (mounted) setState(() {});
   }
 
   Future<void> toggleProduct(Map<String, dynamic> p) async {
-    await db.from('ws_products').update({'is_available': !(p['is_available'] == true), 'updated_at': DateTime.now().toUtc().toIso8601String()}).eq('id', p['id']);
+    final enable = !(p['is_available'] == true);
+    final stock = int.tryParse(p['stock_quantity']?.toString() ?? '') ?? 0;
+    final image = Uri.tryParse(p['image_url']?.toString() ?? '');
+    if (enable && (stock < 1 || image == null || !['http', 'https'].contains(image.scheme) || image.host.isEmpty)) {
+      throw Exception('لا يمكن إتاحة المنتج قبل إضافة صورة صحيحة وكمية مخزون أكبر من صفر.');
+    }
+    await db.from('ws_products').update({'is_available': enable, 'updated_at': DateTime.now().toUtc().toIso8601String()}).eq('id', p['id']);
     await loadData();
     if (mounted) setState(() {});
   }
@@ -310,11 +331,21 @@ class _WaslyAppState extends State<WaslyApp> {
     children: [
       Align(alignment: Alignment.centerLeft, child: FilledButton.icon(onPressed: shops.isEmpty ? null : productDialog, icon: const Icon(Icons.add), label: const Text('إضافة منتج'))),
       const SizedBox(height: 8),
-      ...products.map((p) => Card(child: ListTile(
-        title: Text(p['name'].toString()),
-        subtitle: Text(money(p['price'])),
-        trailing: Switch(value: p['is_available'] == true, onChanged: busy ? null : (_) => toggleProduct(p)),
-      ))),
+      ...products.map((p) {
+        final stock = int.tryParse(p['stock_quantity']?.toString() ?? '') ?? 0;
+        final hasImage = (p['image_url']?.toString() ?? '').trim().isNotEmpty;
+        return Card(child: ListTile(
+          leading: hasImage
+              ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(p['image_url'].toString(), width: 52, height: 52, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported)))
+              : const Icon(Icons.image_not_supported),
+          title: Text(p['name'].toString()),
+          subtitle: Text('${money(p['price'])} · المخزون: $stock'),
+          trailing: Switch(
+            value: p['is_available'] == true,
+            onChanged: busy || (p['is_available'] != true && (stock < 1 || !hasImage)) ? null : (_) => toggleProduct(p),
+          ),
+        ));
+      }),
     ],
   );
 
@@ -344,7 +375,7 @@ class _WaslyAppState extends State<WaslyApp> {
 
   Future<void> productDialog() async {
     if (shops.isEmpty) return;
-    final name = TextEditingController(), price = TextEditingController();
+    final name = TextEditingController(), price = TextEditingController(), stock = TextEditingController(text: '0'), imageUrl = TextEditingController();
     String shopId = shops.first['id'].toString();
     await showDialog<void>(context: context, builder: (context) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(
       title: const Text('إضافة منتج'),
@@ -356,12 +387,14 @@ class _WaslyAppState extends State<WaslyApp> {
           decoration: const InputDecoration(labelText: 'المتجر'),
         ),
         TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم المنتج')),
-        TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعر بالجنيه')),
+        TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'السعر بالجنيه')),
+        TextField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الكمية في المخزون')),
+        TextField(controller: imageUrl, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'رابط صورة المنتج (HTTPS)')),
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
         FilledButton(onPressed: busy ? null : () async {
-          try { await addProduct(shopId, name.text, price.text); if (context.mounted) Navigator.pop(context); }
+          try { await addProduct(shopId, name.text, price.text, stock.text, imageUrl.text); if (context.mounted) Navigator.pop(context); }
           catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendly(e)))); }
         }, child: const Text('حفظ')),
       ],
