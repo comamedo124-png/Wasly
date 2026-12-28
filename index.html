@@ -16,6 +16,35 @@
     body { font-family: 'Cairo', sans-serif; background-color: #f8fafc; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    :root{--ws-primary:#0f766e;--ws-ink:#102a2a;--ws-muted:#64748b;--ws-line:#e2e8f0;--ws-surface:#ffffff;--ws-bg:#f3f7f7}
+    body{font-family:'Cairo',sans-serif;background:var(--ws-bg);color:var(--ws-ink)}
+    button,input,select,textarea{font-family:inherit}
+    button{transition:transform .16s ease,box-shadow .16s ease,background-color .16s ease}
+    button:active{transform:translateY(1px)}
+    input,select,textarea{max-width:100%;background:#fff;border-color:#dbe4e8!important;border-radius:12px!important;min-height:42px}
+    input:focus,select:focus,textarea:focus{outline:none!important;border-color:#0f766e!important;box-shadow:0 0 0 3px rgba(15,118,110,.12)!important}
+    #view-admin,#view-courier{padding-bottom:1.5rem}
+    #adminDashboard,#courierDashboard{background:linear-gradient(180deg,#eaf4f3 0%,#f3f7f7 210px);border:1px solid #dce9e7;border-radius:24px;padding:clamp(12px,2.5vw,24px);box-shadow:0 12px 34px rgba(15,45,45,.06)}
+    #adminDashboard>div:first-child,#courierDashboard>div:first-child{background:#fff;border:1px solid var(--ws-line);border-radius:18px;padding:16px}
+    #adminStats>div,#courierStats>div{border:1px solid #e1e9e9!important;border-radius:18px!important;padding:15px!important;box-shadow:0 5px 18px rgba(15,45,45,.045)!important;background:#fff!important;position:relative;overflow:hidden}
+    #adminStats>div:before{content:'';position:absolute;right:0;top:0;bottom:0;width:4px;background:#0f766e}
+    #adminStats>div>div:first-child{font-weight:700;letter-spacing:.01em}
+    #adminStats>div>div:last-child{font-size:clamp(18px,2vw,25px);line-height:1.4}
+    .admin-sub-btn{white-space:nowrap;border-radius:12px!important;padding:10px 15px!important;border:1px solid #dbe5e5!important;background:#fff!important;color:#475569!important}
+    .admin-sub-btn.bg-slate-900{background:#0f766e!important;color:#fff!important;border-color:#0f766e!important;box-shadow:0 5px 12px rgba(15,118,110,.18)}
+    #adminDashboard .bg-white.border,#adminDashboard .bg-white.border-slate-200,#courierDashboard article{border-color:#e1e9e9!important;border-radius:18px!important;box-shadow:0 5px 18px rgba(15,45,45,.04)}
+    #adminDashboard article{background:#fff}
+    #adminDashboard button.bg-slate-900,#adminDashboard button.bg-emerald-600,#adminDashboard button.bg-slate-900:hover{border-radius:12px}
+    #adminDashboard .admin-sub{min-width:0}
+    #adminInsights{display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:12px}
+    .ws-insight{background:#fff;border:1px solid #e1e9e9;border-radius:17px;padding:14px;min-width:0}
+    .ws-insight-label{font-size:12px;color:#64748b;font-weight:700}
+    .ws-insight-value{font-size:19px;font-weight:800;color:#102a2a;margin-top:4px}
+    .ws-progress{height:7px;border-radius:99px;background:#e8eeee;overflow:hidden;margin-top:10px}
+    .ws-progress>span{display:block;height:100%;border-radius:99px;background:#0f766e}
+    @media(min-width:640px){#adminInsights{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:640px){#adminDashboard,#courierDashboard{border-radius:18px;padding:10px}#adminDashboard>div:first-child{align-items:flex-start}#adminDashboard .admin-sub-btn{font-size:12px;padding:8px 11px!important}#adminStats>div{padding:11px!important}#adminStats>div>div:last-child{font-size:18px}}
   </style>
 </head>
 <body class="text-slate-800 pb-20 md:pb-6">
@@ -176,6 +205,7 @@
         </div>
 
         <div id="adminStats" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+        <div id="adminInsights" aria-live="polite"></div>
 
         <!-- Admin Sub-tabs -->
         <div class="flex gap-2 overflow-x-auto no-scrollbar border-b border-slate-200 pb-2">
