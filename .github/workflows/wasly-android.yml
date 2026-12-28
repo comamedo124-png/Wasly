@@ -1,0 +1,61 @@
+name: Build Wasly Android Apps
+on:
+  push:
+    branches: [main]
+    paths: ["apps/**", ".github/workflows/wasly-android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build ${{ matrix.label }} APK
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: customer
+            label: Wasly Customer
+            project: wasly_customer
+            artifact: wasly-customer-apk
+            app_label: وصلّي العميل
+          - role: driver
+            label: Wasly Driver
+            project: wasly_driver
+            artifact: wasly-driver-apk
+            app_label: وصلّي المندوب
+          - role: merchant
+            label: Wasly Merchant
+            project: wasly_merchant
+            artifact: wasly-merchant-apk
+            app_label: وصلّي التاجر
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android project
+        run: |
+          flutter create --platforms=android --org com.smarthub.wasly --project-name "${{ matrix.project }}" "/tmp/${{ matrix.project }}"
+          cp apps/source/main.dart "/tmp/${{ matrix.project }}/lib/main.dart"
+          sed -i "s/android:label=\"[^\"]*\"/android:label=\"${{ matrix.app_label }}\"/" "/tmp/${{ matrix.project }}/android/app/src/main/AndroidManifest.xml"
+          cd "/tmp/${{ matrix.project }}"
+          flutter pub add supabase_flutter
+      - name: Build release APK
+        run: |
+          cd "/tmp/${{ matrix.project }}"
+          flutter build apk --release \
+            --dart-define=APP_ROLE="${{ matrix.role }}" \
+            --dart-define=SUPABASE_URL="https://cefoaftjqubxjeyhwnxm.supabase.co" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="sb_publishable_7OHpAu3Xtc2iAuWf-uggFw_7GsWX4rX"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: /tmp/${{ matrix.project }}/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
