@@ -11,7 +11,15 @@ Deno.serve(async (req) => {
   const admin=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:profile,error:profileError}=await admin.from("sh_profiles").select("role").eq("id",userData.user.id).maybeSingle();
   if(profileError||profile?.role!=="admin") throw new Error("Admin permission required");
-  const body=await req.json(); const email=String(body.email||"").trim().toLowerCase(); const full_name=String(body.full_name||"").trim(); const role=String(body.role||"");
+  const body=await req.json(); const action=String(body.action||"invite");
+  if(action==="list"){
+   const {data:profiles,error:profilesError}=await admin.from("sh_profiles").select("id,full_name,role,created_at").in("role",["merchant","driver","admin"]).order("created_at",{ascending:false}); if(profilesError) throw profilesError;
+   const {data:users,error:usersError}=await admin.auth.admin.listUsers({page:1,perPage:1000}); if(usersError) throw usersError;
+   const emailById=new Map(users.users.map(u=>[u.id,u.email||""]));
+   return new Response(JSON.stringify({ok:true,users:(profiles||[]).map(p=>({...p,email:emailById.get(p.id)||""}))}),{status:200,headers:{...cors,"Content-Type":"application/json"}});
+  }
+  if(action!=="invite") throw new Error("Unsupported action");
+  const email=String(body.email||"").trim().toLowerCase(); const full_name=String(body.full_name||"").trim(); const role=String(body.role||"");
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||full_name.length<2||full_name.length>120||!["merchant","driver"].includes(role)) return new Response(JSON.stringify({error:"بيانات الحساب غير صحيحة"}),{status:400,headers:{...cors,"Content-Type":"application/json"}});
   const {data:invited,error:inviteError}=await admin.auth.admin.inviteUserByEmail(email,{data:{full_name}}); if(inviteError) throw inviteError;
   const {error:insertError}=await admin.from("sh_profiles").upsert({id:invited.user.id,role,full_name},{onConflict:"id"}); if(insertError) throw insertError;
