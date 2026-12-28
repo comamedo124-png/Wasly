@@ -42,6 +42,7 @@ jobs:
       - name: Generate Android project
         run: |
           flutter create --platforms=android --org com.smarthub.wasly --project-name "${{ matrix.project }}" "/tmp/${{ matrix.project }}"
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "/tmp/${{ matrix.project }}/android/app/src/main/AndroidManifest.xml"
           cp apps/source/main.dart "/tmp/${{ matrix.project }}/lib/main.dart"
           sed -i "s/android:label=\"[^\"]*\"/android:label=\"${{ matrix.app_label }}\"/" "/tmp/${{ matrix.project }}/android/app/src/main/AndroidManifest.xml"
           cd "/tmp/${{ matrix.project }}"
