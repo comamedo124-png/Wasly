@@ -167,7 +167,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="font-extrabold text-xl">إدارة منصة وصلّي</h2>
-            <p id="backendModeBadge" class="text-xs font-bold text-amber-600">وضع التشغيل: محلي (Local Demo)</p>
+            <p id="backendModeBadge" class="text-xs font-bold text-amber-600">جارٍ التحقق من اتصال قاعدة البيانات...</p>
           </div>
           <div class="flex gap-2">
             <button onclick="exportOrdersCSV()" class="text-xs font-bold bg-emerald-600 text-white px-3 py-2 rounded-lg">تصدير CSV</button>
@@ -185,6 +185,11 @@
           <button onclick="switchAdminSubTab('supabase')" data-sub="supabase" class="admin-sub-btn px-3.5 py-1.5 rounded-lg text-sm font-bold bg-white border">ربط Supabase</button>
         </div>
 
+        <div class="grid grid-cols-1 md:grid-cols-[1fr_190px_auto] gap-2 bg-white border border-slate-200 rounded-2xl p-3">
+          <input id="adminOrderSearch" oninput="renderAdminOrders()" placeholder="ابحث برقم الطلب أو اسم العميل أو الهاتف أو المتجر..." class="w-full border rounded-xl px-3 py-2 text-sm" />
+          <select id="adminOrderStatus" onchange="renderAdminOrders()" class="border rounded-xl px-3 py-2 text-sm"><option value="">كل الحالات</option><option value="pending">جديد</option><option value="accepted">مقبول</option><option value="preparing">قيد التجهيز</option><option value="ready">جاهز للاستلام</option><option value="on_the_way">في الطريق</option><option value="delivered">تم التوصيل</option><option value="cancelled">ملغي</option></select>
+          <button onclick="refreshData()" class="bg-slate-900 text-white rounded-xl px-4 py-2 text-sm font-bold">تحديث البيانات</button>
+        </div>
         <div id="adminSub-orders" class="admin-sub space-y-3"></div>
 
         <div id="adminSub-stores" class="admin-sub hidden space-y-4">
