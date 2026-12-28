@@ -32,4 +32,4 @@
 
 ## النشر
 
-الموقع منشور كمشروع Cloudflare Pages مستقل باسم `wasly-platform`، مع بقاء مستودع Wasly مستقلًا عن واجهة Smarthub الرئيسية.
+الموقع منشور كمشروع Cloudflare Pages مستقل باسم `wasly-platform`، ويُفحص بناء JavaScript بواسطة `node --check` قبل النشر، مع بقاء مستودع Wasly مستقلًا عن واجهة Smarthub الرئيسية.
