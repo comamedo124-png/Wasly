@@ -29,7 +29,7 @@ async function ensureSession(){
 async function refreshCatalog(){
  const results=await Promise.all([
   db.from('sh_shops').select('*').eq('status','approved').eq('is_open',true).order('created_at',{ascending:false}),
-  db.from('ws_products').select('*').eq('is_available',true).order('created_at',{ascending:false}),
+  (state.role==='admin'?db.from('ws_products').select('*'):db.from('ws_products').select('*').eq('is_available',true)).order('created_at',{ascending:false}),
   db.from('ws_coupons').select('id,code,discount_type,discount_value,active,starts_at,ends_at').eq('active',true)
  ]);
  const merchants=state.role==='admin'?await db.from('sh_profiles').select('id,full_name').eq('role','merchant').order('full_name',{ascending:true}):{data:[],error:null};
@@ -37,7 +37,7 @@ async function refreshCatalog(){
  state.merchants=merchants.data||[];
  results.forEach(r=>{if(r.error)throw r.error;});
  state.stores=(results[0].data||[]).map(s=>({...s,delivery_fee:Number(s.delivery_fee||0),delivery_time:s.delivery_time||'25-35 دقيقة'}));
- state.products=(results[1].data||[]).map(p=>({...p,store_id:p.shop_id,price:Number(p.price)}));
+ state.products=(results[1].data||[]).map(p=>({...p,store_id:p.shop_id,price:Number(p.price),stock_quantity:Number(p.stock_quantity||0)}));
  state.coupons=results[2].data||[];
  renderHome();updateCartBadge();
  const badge=$('backendModeBadge');if(badge)badge.textContent='متصل بقاعدة Smarthub · '+state.stores.length+' متجر · '+state.products.length+' منتج';
@@ -88,12 +88,13 @@ function openStore(id){
  state.activeStoreId=id;const s=state.stores.find(x=>x.id===id);if(!s)return;
  $('storeHeaderCard').innerHTML='<div class="h-40 bg-slate-100"><img src="'+esc(s.image_url||'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=600&q=80')+'" class="w-full h-full object-cover"></div><div class="p-4"><h2 class="font-extrabold text-xl">'+esc(s.name)+'</h2><p class="text-xs text-slate-500 mt-1">'+esc(s.address||'')+' · التوصيل '+money(s.delivery_fee)+'</p></div>';
  $('storePrescriptionBox').classList.toggle('hidden',s.category!=='pharmacy');
- const ps=state.products.filter(p=>p.store_id===id);
+ const ps=state.products.filter(p=>p.store_id===id&&p.is_available&&p.stock_quantity>0);
  $('storeProductsGrid').innerHTML=ps.map(p=>'<div class="bg-white border rounded-2xl p-4 flex items-center justify-between gap-3"><div><h4 class="font-bold text-sm">'+esc(p.name)+'</h4><p class="text-xs text-slate-500">'+esc(p.description||'')+'</p><p class="font-extrabold text-emerald-700 mt-2">'+money(p.price)+'</p></div><button onclick="addToCart(\''+p.id+'\')" class="bg-emerald-600 text-white font-bold text-xs px-4 py-2.5 rounded-xl">+ أضف</button></div>').join('')||'<p class="text-sm text-slate-500">لا توجد منتجات متاحة بهذا المتجر.</p>';
  document.querySelectorAll('.view-section').forEach(x=>x.classList.add('hidden'));$('view-store').classList.remove('hidden');
 }
 function addToCart(id){
  const p=state.products.find(x=>x.id===id);if(!p)return;
+ const inCart=state.cart.find(x=>x.id===id);if((inCart?.qty||0)>=p.stock_quantity)return toast('الكمية المطلوبة غير متاحة في المخزون.');
  if(state.cart.length&&state.cart.some(x=>x.store_id!==p.store_id))return toast('يمكنك إتمام طلب من متجر واحد في كل مرة.');
  const x=state.cart.find(x=>x.id===id);if(x)x.qty=Math.min(50,x.qty+1);else state.cart.push({id:p.id,store_id:p.store_id,name:p.name,price:p.price,qty:1});
  saveCart();toast('تمت إضافة المنتج للسلة');
@@ -165,7 +166,8 @@ async function renderAdminView(){
  await refreshOrders();const revenue=state.orders.reduce((n,o)=>n+Number(o.total||0),0),pending=state.orders.filter(o=>o.status==='pending').length;
  $('adminStats').innerHTML='<div class="bg-white border rounded-xl p-3"><div class="text-xs text-slate-500">إجمالي الطلبات</div><div class="font-extrabold text-xl">'+state.orders.length+'</div></div><div class="bg-white border rounded-xl p-3"><div class="text-xs text-slate-500">طلبات جديدة</div><div class="font-extrabold text-xl text-amber-600">'+pending+'</div></div><div class="bg-white border rounded-xl p-3"><div class="text-xs text-slate-500">إجمالي المبيعات</div><div class="font-extrabold text-xl text-emerald-600">'+money(revenue)+'</div></div><div class="bg-white border rounded-xl p-3"><div class="text-xs text-slate-500">عدد المتاجر</div><div class="font-extrabold text-xl">'+state.stores.length+'</div></div>';
  $('adminSub-orders').innerHTML=state.orders.map(o=>'<article class="bg-white border rounded-2xl p-4 space-y-2"><div class="flex flex-wrap justify-between gap-2"><b>طلب '+esc(o.order_number)+' · '+money(o.total)+'</b><select onchange="updateOrderStatus(\''+o.id+'\',this.value)" class="text-xs border rounded-lg px-2 py-1.5">'+Object.keys(STATUS).map(k=>'<option value="'+k+'" '+(o.status===k?'selected':'')+'>'+STATUS[k][0]+'</option>').join('')+'</select></div><p class="text-xs text-slate-500">'+esc(o.customer_name)+' · '+esc(o.customer_phone)+' · '+esc(o.sh_shops?.name||'متجر')+'</p><p class="text-xs">'+esc(o.delivery_address)+'</p><div class="text-xs">'+(o.ws_order_items||[]).map(i=>'<div>'+i.quantity+' × '+esc(i.product_name)+' — '+money(i.unit_price*i.quantity)+'</div>').join('')+'</div></article>').join('')||'<p class="text-sm text-slate-500">لا توجد طلبات بعد.</p>';
- $('newProdStore').innerHTML=state.stores.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join('');
+ $('newProdStore').innerHTML=state.stores.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join('');if($('bulkProdStore'))$('bulkProdStore').innerHTML=$('newProdStore').innerHTML;
+ $('adminProductsList').innerHTML=state.products.map(p=>'<div class="flex items-center gap-3 bg-white border rounded-xl p-3">'+(p.image_url?'<img src="'+esc(p.image_url)+'" class="w-12 h-12 object-cover rounded-lg" alt="">':'')+'<div class="flex-1 min-w-0"><b class="text-sm">'+esc(p.name)+'</b><p class="text-xs text-slate-500">'+money(p.price)+' · المخزون: '+p.stock_quantity+' · '+(p.is_available?'متاح':'غير متاح')+'</p></div></div>').join('')||'<p class="text-xs text-slate-500">لا توجد منتجات مسجلة بعد.</p>';
  $('newStoreMerchant').innerHTML='<option value="">بدون تاجر محدد</option>'+state.merchants.map(m=>'<option value="'+m.id+'">'+esc(m.full_name||'حساب تاجر')+'</option>').join('');
  $('adminCouponsList').innerHTML=state.coupons.map(c=>'<div class="bg-white border rounded-xl p-3 flex justify-between"><div><b>'+esc(c.code)+'</b> · '+esc(c.discount_type)+' · '+money(c.discount_value)+'</div><button onclick="deleteCoupon(\''+c.id+'\')" class="text-xs text-rose-600 font-bold">حذف</button></div>').join('')||'<p class="text-sm text-slate-500">لا توجد كوبونات.</p>';
  }catch(e){errorToast('تعذر تحميل لوحة الإدارة',e);}
@@ -196,10 +198,21 @@ async function addStore(){
 }
 async function addProduct(){
  if(state.role!=='admin')return toast('صلاحية الإدارة مطلوبة.');
- const shop=$('newProdStore').value,name=$('newProdName').value.trim(),price=Number($('newProdPrice').value);
- if(!shop||name.length<2||!Number.isFinite(price)||price<=0)return toast('تحقق من المتجر واسم المنتج والسعر.');
- const r=await db.from('ws_products').insert({shop_id:shop,name:name,price:price,description:'',is_available:true});if(r.error)return errorToast('تعذر إضافة المنتج',r.error);
- $('newProdName').value='';$('newProdPrice').value='';await refreshCatalog();renderAdminView();toast('تم إضافة المنتج إلى الكتالوج الفعلي.');
+ const shop=$('newProdStore').value,name=$('newProdName').value.trim(),price=Number($('newProdPrice').value),qty=Number($('newProdQty').value||0),imageUrl=$('newProdImage').value.trim(),description=$('newProdDesc').value.trim();
+ if(!shop||name.length<2||!Number.isFinite(price)||price<=0||!Number.isInteger(qty)||qty<0)return toast('تحقق من المتجر والاسم والسعر والكمية.');
+ if(imageUrl&&!/^https?:\\/\\//i.test(imageUrl))return toast('رابط الصورة يجب أن يبدأ بـ https:// أو http://');
+ const r=await db.from('ws_products').insert({shop_id:shop,name,price,description,image_url:imageUrl||null,stock_quantity:qty,is_available:qty>0});if(r.error)return errorToast('تعذر إضافة المنتج',r.error);
+ ['newProdName','newProdPrice','newProdQty','newProdImage','newProdDesc'].forEach(id=>$(id).value='');$('newProdQty').value='0';await refreshCatalog();renderAdminView();toast('تم حفظ المنتج وبيانات مخزونه.');
+}
+async function bulkAddProducts(){
+ if(state.role!=='admin')return toast('صلاحية الإدارة مطلوبة.');
+ const shop=$('bulkProdStore').value,lines=$('bulkProductsInput').value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ if(!shop||!lines.length)return toast('اختر المتجر وأدخل صفًا واحدًا على الأقل.');
+ const rows=lines.map((line,i)=>{const [name,price,qty,image_url,description]=line.split('|').map(x=>x.trim());return {line:i+1,shop_id:shop,name,price:Number(price),stock_quantity:Number(qty),image_url:image_url||null,description:description||'',is_available:Number(qty)>0};});
+ const bad=rows.filter(x=>!x.name||x.name.length<2||!Number.isFinite(x.price)||x.price<=0||!Number.isInteger(x.stock_quantity)||x.stock_quantity<0||(x.image_url&&!/^https?:\\/\\//i.test(x.image_url)));
+ if(bad.length)return toast('راجع الصفوف: '+bad.map(x=>x.line).join(', '));
+ const r=await db.from('ws_products').insert(rows.map(({line,...x})=>x));if(r.error)return errorToast('تعذر استيراد المنتجات',r.error);
+ $('bulkProductsInput').value='';$('bulkProductsResult').textContent='تم استيراد '+rows.length+' منتج بنجاح.';await refreshCatalog();renderAdminView();toast('تم استيراد المنتجات وتحديث المخزون.');
 }
 async function addCoupon(){
  if(state.role!=='admin')return toast('صلاحية الإدارة مطلوبة.');
@@ -228,7 +241,7 @@ function exportOrdersCSV(){
 function editDeliveryAddress(){const next=prompt('أدخل عنوان التوصيل:',state.address);if(next&&next.trim()){state.address=next.trim();$('headerAddress').textContent=state.address;$('custAddress').value=state.address;saveCart();}}
 function handlePrescriptionUpload(){toast('رفع الروشتة سيتاح بعد تجهيز مساحة التخزين الآمنة. لم يتم حفظ الملف محليًا.');}
 function copyCoupon(code){navigator.clipboard?.writeText(code);toast('تم نسخ الكود '+code);}
-Object.assign(window,{switchTab,renderHome,setCategory,openStore,addToCart,changeQty,openCart,closeCart,applyCoupon,placeOrder,loginAdmin,loginCourier,logoutAdmin,logoutCourier,switchAdminSubTab,updateOrderStatus,addStore,addProduct,addCoupon,deleteCoupon,exportOrdersCSV,editDeliveryAddress,handlePrescriptionUpload,copyCoupon,refreshData});
+Object.assign(window,{switchTab,renderHome,setCategory,openStore,addToCart,changeQty,openCart,closeCart,applyCoupon,placeOrder,loginAdmin,loginCourier,logoutAdmin,logoutCourier,switchAdminSubTab,updateOrderStatus,addStore,addProduct,bulkAddProducts,addCoupon,deleteCoupon,exportOrdersCSV,editDeliveryAddress,handlePrescriptionUpload,copyCoupon,refreshData});
 db.auth.onAuthStateChange(async(_event,session)=>{if(session?.user){state.user=session.user;try{await loadRole();}catch(e){console.error(e);}}});
 (async()=>{
  try{await ensureSession();await refreshCatalog();await refreshOrders();subscribeRealtime();if(state.address){$('headerAddress').textContent=state.address;$('custAddress').value=state.address;}updateCartBadge();switchTab('home');}
