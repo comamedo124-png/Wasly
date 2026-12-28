@@ -45,6 +45,78 @@
     .ws-progress>span{display:block;height:100%;border-radius:99px;background:#0f766e}
     @media(min-width:640px){#adminInsights{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:640px){#adminDashboard,#courierDashboard{border-radius:18px;padding:10px}#adminDashboard>div:first-child{align-items:flex-start}#adminDashboard .admin-sub-btn{font-size:12px;padding:8px 11px!important}#adminStats>div{padding:11px!important}#adminStats>div>div:last-child{font-size:18px}}
+  
+    /* Wasly customer storefront refresh — Mahally-inspired, localized for Egypt */
+    :root{--ws-primary:#087f70;--ws-primary-dark:#075d55;--ws-accent:#f59e0b;--ws-ink:#152b2b;--ws-muted:#718080;--ws-bg:#f5f8f7}
+    body{background:#f5f8f7;color:var(--ws-ink)}
+    header.sticky{background:rgba(255,255,255,.94)!important;border-color:#e8eeee!important;backdrop-filter:blur(16px);box-shadow:0 3px 18px rgba(19,50,48,.045)!important}
+    header .max-w-6xl{min-height:68px}
+    header .w-10.h-10{background:linear-gradient(145deg,#0a9a83,#075f58)!important;border-radius:15px!important;box-shadow:0 7px 16px rgba(8,127,112,.2)!important}
+    #view-home{gap:24px!important}
+    .ws-hero{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:1.1fr .9fr;align-items:center;min-height:245px;padding:clamp(22px,4vw,42px);border-radius:26px;background:linear-gradient(112deg,#063f3c 0%,#087f70 57%,#22a58c 100%);color:#fff;box-shadow:0 15px 35px rgba(8,127,112,.15)}
+    .ws-hero:before,.ws-hero:after{content:"";position:absolute;border:1px solid rgba(255,255,255,.12);border-radius:50%;z-index:-1}
+    .ws-hero:before{width:340px;height:340px;left:8%;top:-180px}
+    .ws-hero:after{width:230px;height:230px;left:25%;bottom:-170px}
+    .ws-hero-copy{max-width:540px}
+    .ws-hero-kicker{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:99px;background:rgba(255,255,255,.14);font-size:12px;font-weight:800}
+    .ws-hero h2{font-size:clamp(25px,4vw,39px);font-weight:900;line-height:1.45;margin:13px 0 7px}
+    .ws-hero p{font-size:14px;line-height:1.9;color:#d8f4ed;max-width:460px}
+    .ws-hero-art{display:flex;align-items:center;justify-content:center;min-height:170px}
+    .ws-hero-art img{width:min(100%,330px);height:195px;object-fit:cover;border-radius:22px;box-shadow:0 18px 35px rgba(0,0,0,.2);transform:rotate(-3deg);border:5px solid rgba(255,255,255,.18)}
+    .ws-search-wrap{position:relative;margin-top:20px;max-width:580px}
+    .ws-search-wrap input{height:54px!important;border:1px solid rgba(255,255,255,.35)!important;border-radius:15px!important;padding-right:48px!important;background:#fff!important;box-shadow:0 8px 22px rgba(0,0,0,.12)!important;font-size:14px}
+    .ws-search-wrap i{right:17px!important;color:#087f70!important}
+    .ws-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+    .ws-section-head h3{font-size:19px;font-weight:900;color:#183432}
+    .ws-section-head p{font-size:11px;color:#82918f;margin-top:2px}
+    .ws-category-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+    .ws-category-tile{display:flex;align-items:center;gap:11px;min-width:0;padding:13px;background:#fff;border:1px solid #e8efed;border-radius:17px;text-align:right;box-shadow:0 4px 14px rgba(20,55,50,.035)}
+    .ws-category-icon{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;border-radius:14px;background:#e9f7f3;font-size:22px}
+    .ws-category-tile b{display:block;font-size:13px;font-weight:900}
+    .ws-category-tile small{display:block;color:#81908e;font-size:10px;margin-top:2px}
+    #trendingGrid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible!important;gap:12px!important}
+    .ws-product-card{min-width:0;background:#fff;border:1px solid #e8efed;border-radius:18px;overflow:hidden;box-shadow:0 5px 16px rgba(20,55,50,.04)}
+    .ws-product-photo{height:145px;background:#f0f4f2;position:relative;overflow:hidden}
+    .ws-product-photo img{width:100%;height:100%;object-fit:cover;transition:transform .25s}
+    .ws-product-card:hover .ws-product-photo img{transform:scale(1.04)}
+    .ws-product-info{padding:11px}
+    .ws-product-info h4{font-size:12px;font-weight:800;line-height:1.6;min-height:38px}
+    .ws-product-info .ws-price{font-size:14px;font-weight:900;color:#087f70;margin-top:7px}
+    .ws-add-btn{display:grid;place-items:center;width:31px;height:31px;border-radius:10px;background:#e8f6f2;color:#087f70;font-size:20px;font-weight:800}
+    #storesGrid{gap:14px!important}
+    .ws-store-card{background:#fff;border:1px solid #e7efed;border-radius:19px;overflow:hidden;box-shadow:0 5px 18px rgba(20,55,50,.045);cursor:pointer;transition:transform .18s,box-shadow .18s}
+    .ws-store-card:hover{transform:translateY(-3px);box-shadow:0 12px 25px rgba(20,55,50,.09)}
+    .ws-store-photo{height:155px;background:#edf3f1;position:relative}
+    .ws-store-photo img{width:100%;height:100%;object-fit:cover}
+    .ws-store-tag{position:absolute;right:11px;top:11px;padding:5px 9px;border-radius:99px;background:#fff;color:#087f70;font-size:10px;font-weight:900}
+    .ws-store-info{padding:13px}
+    .ws-store-info h4{font-size:15px;font-weight:900}
+    .ws-store-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;color:#778784;font-size:11px}
+    .ws-service-note{display:flex;align-items:center;gap:10px;padding:13px 15px;border-radius:16px;background:#fff;border:1px solid #e8efed;color:#526764;font-size:12px}
+    .ws-service-note strong{color:#183c37}
+    #view-store #storeProductsGrid>div{overflow:hidden}
+    #view-store #storeProductsGrid img{width:84px;height:84px;object-fit:cover;border-radius:13px}
+    @media(max-width:760px){
+      main.max-w-6xl{padding-left:13px;padding-right:13px;padding-top:13px}
+      .ws-hero{grid-template-columns:1fr;min-height:auto;padding:22px;border-radius:21px}
+      .ws-hero-art{display:none}
+      .ws-hero h2{font-size:26px}
+      .ws-hero p{font-size:12px}
+      .ws-search-wrap{margin-top:15px}
+      .ws-category-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+      .ws-category-tile{padding:10px;gap:8px}
+      .ws-category-icon{width:38px;height:38px;flex-basis:38px}
+      #trendingGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+      .ws-product-photo{height:125px}
+      #storesGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+      .ws-store-photo{height:112px}
+      .ws-store-info{padding:10px}
+      .ws-store-info h4{font-size:13px}
+      .ws-store-meta{font-size:10px;flex-wrap:wrap}
+      .ws-section-head h3{font-size:16px}
+    }
+    @media(max-width:370px){#storesGrid{grid-template-columns:1fr!important}.ws-category-tile b{font-size:12px}}
+
   </style>
 </head>
 <body class="text-slate-800 pb-20 md:pb-6">
@@ -86,31 +158,37 @@
 
     <!-- ==================== VIEW: HOME ==================== -->
     <section id="view-home" class="view-section space-y-6">
-      <!-- Search -->
-      <div class="relative">
-        <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2"></i>
-        <input id="searchInput" type="text" oninput="renderHome()" placeholder="ابحث عن مطعم، سوبرماركت، صيدلية أو منتج..." class="w-full bg-white border border-slate-200 rounded-2xl py-3.5 pr-12 pl-4 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-      </div>
-
-      <!-- Live offers information -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="bg-gradient-to-l from-emerald-600 to-teal-500 text-white rounded-2xl p-5 flex items-center justify-between shadow-sm">
-          <div><span class="bg-white/20 text-xs font-bold px-2.5 py-1 rounded-full">عروض فعلية</span><h2 class="text-xl font-extrabold mt-2">خصومات من المتاجر المعتمدة</h2><p class="text-emerald-50 text-xs mt-1">تظهر الكوبونات النشطة بعد اعتمادها من الإدارة.</p></div>
-          <i data-lucide="tags" class="w-16 h-16 text-white/30"></i>
+      <!-- Customer storefront hero -->
+      <section class="ws-hero">
+        <div class="ws-hero-copy">
+          <span class="ws-hero-kicker">✦ تسوّق من متاجر منطقتك</span>
+          <h2>كل اللي محتاجه…<br>يوصلك لحد عندك</h2>
+          <p>اكتشف المحلات والمطاعم والصيدليات القريبة منك، اختار طلبك وتابع التوصيل خطوة بخطوة.</p>
+          <div class="ws-search-wrap">
+            <i data-lucide="search" class="w-5 h-5 absolute top-1/2 -translate-y-1/2"></i>
+            <input id="searchInput" type="text" oninput="renderHome()" placeholder="بتدور على إيه؟ منتج أو متجر أو مطعم..." class="w-full">
+          </div>
         </div>
-        <div class="bg-gradient-to-l from-amber-500 to-orange-500 text-white rounded-2xl p-5 flex items-center justify-between shadow-sm">
-          <div><span class="bg-white/20 text-xs font-bold px-2.5 py-1 rounded-full">توصيل واضح</span><h2 class="text-xl font-extrabold mt-2">اعرف رسوم التوصيل مسبقًا</h2><p class="text-amber-50 text-xs mt-1">تظهر رسوم كل متجر قبل تأكيد الطلب.</p></div>
-          <i data-lucide="bike" class="w-16 h-16 text-white/30"></i>
-        </div>
-      </div>
+        <div class="ws-hero-art"><img src="https://images.unsplash.com/photo-1542838132-92c53300491e?w=760&q=85" alt="تسوق المنتجات الطازجة"></div>
+      </section>
 
-      <!-- Categories -->
-      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-        <button data-cat="all" onclick="setCategory('all')" class="cat-btn shrink-0 px-4 py-2 rounded-xl text-sm font-bold border transition">الكل</button>
-        <button data-cat="restaurant" onclick="setCategory('restaurant')" class="cat-btn shrink-0 px-4 py-2 rounded-xl text-sm font-bold border transition">🍔 مطاعم</button>
-        <button data-cat="supermarket" onclick="setCategory('supermarket')" class="cat-btn shrink-0 px-4 py-2 rounded-xl text-sm font-bold border transition">🛒 سوبرماركت</button>
-        <button data-cat="pharmacy" onclick="setCategory('pharmacy')" class="cat-btn shrink-0 px-4 py-2 rounded-xl text-sm font-bold border transition">💊 صيدليات</button>
-      </div>
+      <section>
+        <div class="ws-section-head"><div><h3>تسوّق حسب القسم</h3><p>اختار القسم اللي يناسب احتياجك</p></div></div>
+        <div class="ws-category-strip">
+          <button class="ws-category-tile" onclick="setCategory('restaurant')"><span class="ws-category-icon">🍔</span><span><b>مطاعم</b><small>وجباتك المفضلة</small></span></button>
+          <button class="ws-category-tile" onclick="setCategory('supermarket')"><span class="ws-category-icon">🛒</span><span><b>سوبر ماركت</b><small>احتياجات البيت</small></span></button>
+          <button class="ws-category-tile" onclick="setCategory('pharmacy')"><span class="ws-category-icon">💊</span><span><b>صيدليات</b><small>دواء ومستلزمات</small></span></button>
+          <button class="ws-category-tile" onclick="setCategory('all')"><span class="ws-category-icon">🏪</span><span><b>كل المتاجر</b><small>اكتشف المتاح</small></span></button>
+        </div>
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-3 pb-1">
+          <button data-cat="all" onclick="setCategory('all')" class="cat-btn shrink-0 px-4 py-2 rounded-xl text-sm font-bold border transition">الكل</button>
+          <button data-cat="restaurant" onclick="setCategory('restaurant')" class="cat-btn shrink-0 px-4 py-2 rounded-xl text-sm font-bold border transition">🍔 مطاعم</button>
+          <button data-cat="supermarket" onclick="setCategory('supermarket')" class="cat-btn shrink-0 px-4 py-2 rounded-xl text-sm font-bold border transition">🛒 سوبرماركت</button>
+          <button data-cat="pharmacy" onclick="setCategory('pharmacy')" class="cat-btn shrink-0 px-4 py-2 rounded-xl text-sm font-bold border transition">💊 صيدليات</button>
+        </div>
+      </section>
+
+      <div class="ws-service-note"><span class="text-xl">🚴</span><span><strong>توصيل محلي سهل وآمن</strong> · رسوم التوصيل ووقت الوصول يظهران قبل تأكيد طلبك.</span></div>
 
       <!-- Trending Products -->
       <div>
