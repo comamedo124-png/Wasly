@@ -139,7 +139,18 @@ async function renderCustomerOrders(){
  const el=$('customerOrdersList');if(!el)return;
  try{await refreshOrders();}catch(e){el.innerHTML='<p class="text-sm text-rose-600">تعذر تحميل طلباتك الآن.</p>';return;}
  if(!state.orders.length){el.innerHTML='<div class="bg-white rounded-2xl border p-8 text-center text-slate-400 font-bold">لا توجد طلبات حتى الآن</div>';return;}
- el.innerHTML=state.orders.map(o=>{const st=STATUS[o.status]||STATUS.pending;return '<article class="bg-white rounded-2xl border p-4 shadow-sm space-y-3"><div class="flex justify-between gap-2"><b>طلب '+esc(o.order_number)+'</b><span class="text-xs font-bold px-2.5 py-1 rounded-full '+st[1]+'">'+st[0]+'</span></div><p class="text-xs text-slate-500">'+new Date(o.created_at).toLocaleString('ar-EG')+' · '+esc(o.delivery_address)+'</p><div class="text-xs bg-slate-50 rounded-xl p-3 space-y-1">'+(o.ws_order_items||[]).map(i=>'<div>'+i.quantity+' × '+esc(i.product_name)+' — '+money(i.unit_price*i.quantity)+'</div>').join('')+'</div><div class="flex justify-between border-t pt-2"><span>الإجمالي</span><b class="text-emerald-700">'+money(o.total)+'</b></div></article>';}).join('');
+ let eventsByOrder={};
+ try{
+  const ids=state.orders.map(o=>o.id);
+  const ev=await db.from('ws_order_events').select('order_id,old_status,new_status,note,created_at').in('order_id',ids).order('created_at',{ascending:true});
+  if(ev.error)throw ev.error;
+  for(const item of ev.data||[])(eventsByOrder[item.order_id]??=[]).push(item);
+ }catch(e){console.warn('Order event history unavailable',e);}
+ el.innerHTML=state.orders.map(o=>{
+  const st=STATUS[o.status]||STATUS.pending,events=eventsByOrder[o.id]||[];
+  const history=events.length?events.map((ev,i)=>'<div class="flex gap-3 relative"><div class="flex flex-col items-center"><span class="w-2.5 h-2.5 rounded-full '+(i===events.length-1?'bg-emerald-600':'bg-slate-300')+'"></span>'+(i<events.length-1?'<span class="w-px flex-1 min-h-5 bg-slate-200"></span>':'')+'</div><div class="pb-3 min-w-0"><b class="text-xs">'+esc((STATUS[ev.new_status]||['تم تحديث الطلب'])[0])+'</b><p class="text-[11px] text-slate-500">'+new Date(ev.created_at).toLocaleString('ar-EG')+(ev.note?' · '+esc(ev.note):'')+'</p></div></div>').join(''):'<p class="text-xs text-slate-500">سيظهر سجل حركة الطلب هنا عند تسجيل أول تحديث.</p>';
+  return '<article class="bg-white rounded-2xl border p-4 shadow-sm space-y-3"><div class="flex justify-between gap-2"><b>طلب '+esc(o.order_number)+'</b><span class="text-xs font-bold px-2.5 py-1 rounded-full '+st[1]+'">'+st[0]+'</span></div><p class="text-xs text-slate-500">'+new Date(o.created_at).toLocaleString('ar-EG')+' · '+esc(o.delivery_address)+'</p><div class="text-xs bg-slate-50 rounded-xl p-3 space-y-1">'+(o.ws_order_items||[]).map(i=>'<div>'+i.quantity+' × '+esc(i.product_name)+' — '+money(i.unit_price*i.quantity)+'</div>').join('')+'</div><div class="border-t pt-3"><h3 class="text-xs font-extrabold mb-3">تتبع حالة الطلب</h3><div>'+history+'</div></div><div class="flex justify-between border-t pt-2"><span>الإجمالي</span><b class="text-emerald-700">'+money(o.total)+'</b></div></article>';
+ }).join('');
 }
 async function loginRole(role){
  const isAdmin=role==='admin',prefix=isAdmin?'admin':role==='driver'?'courier':'merchant',email=$(prefix+'EmailInput').value.trim(),password=$(prefix+'PasswordInput').value;
