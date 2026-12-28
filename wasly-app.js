@@ -276,12 +276,12 @@ async function addProduct(){
  const ids=merchant?['merchantProdName','merchantProdPrice','merchantProdQty','merchantProdImage','merchantProdDesc']:['newProdName','newProdPrice','newProdQty','newProdImage','newProdDesc'];ids.forEach(id=>$(id).value='');const file=$(merchant?'merchantProdImageFile':'newProdImageFile');if(file)file.value='';$(merchant?'merchantProdQty':'newProdQty').value='0';await refreshCatalog();if(merchant)renderMerchantView();else renderAdminView();toast('تم حفظ المنتج وبيانات مخزونه.');
 }
 async function updateProductInventory(id){
- if(state.role!=='admin')return toast('صلاحية الإدارة مطلوبة.');
+ if(!['admin','merchant'].includes(state.role))return toast('صلاحية الإدارة أو التاجر مطلوبة.');
  const price=Number($('inv-price-'+id).value),qty=Number($('inv-qty-'+id).value),image_url=$('inv-image-'+id).value.trim();
  if(!Number.isFinite(price)||price<=0||!Number.isInteger(qty)||qty<0||(image_url&&!/^https?:\/\//i.test(image_url)))return toast('تحقق من السعر والكمية ورابط الصورة.');
  let query=db.from('ws_products').update({price,stock_quantity:qty,is_available:qty>0,image_url:image_url||null,updated_at:new Date().toISOString()}).eq('id',id);if(state.role==='merchant')query=query.in('shop_id',state.stores.map(x=>x.id));const r=await query;
  if(r.error)return errorToast('تعذر تحديث بيانات المنتج',r.error);
- await refreshCatalog();renderAdminView();toast('تم تحديث السعر والمخزون وحالة التوفر.');
+ await refreshCatalog();if(state.role==='admin')renderAdminView();else renderMerchantView();toast('تم تحديث السعر والمخزون وحالة التوفر.');
 }
 async function bulkAddProducts(){
  if(state.role!=='admin')return toast('صلاحية الإدارة مطلوبة.');
