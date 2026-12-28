@@ -246,7 +246,7 @@ async function updateOrderStatus(id,status){
  const current=state.orders.find(o=>o.id===id);if(!current)return;
  const u=await db.from('ws_orders').update({status:status,updated_at:new Date().toISOString()}).eq('id',id);if(u.error)throw u.error;
  const ev=await db.from('ws_order_events').insert({order_id:id,actor_id:state.user.id,old_status:current.status,new_status:status,note:'تحديث حالة الطلب'});if(ev.error)throw ev.error;
- await refreshOrders();if(state.role==='admin')renderAdminView();if(state.role==='driver')renderCourierView();toast('تم تحديث الحالة وتسجيل الحركة.');
+ await refreshOrders();if(state.role==='admin')renderAdminView();if(state.role==='driver')renderCourierView();if(state.role==='merchant')renderMerchantView();toast('تم تحديث الحالة وتسجيل الحركة.');
  }catch(e){errorToast('رفض الخادم تحديث الحالة',e);}
 }
 async function addStore(){
@@ -267,19 +267,19 @@ async function uploadProductImage(shopId,file){
  return db.storage.from('wasly-products').getPublicUrl(path).data.publicUrl;
 }
 async function addProduct(){
- if(state.role!=='admin')return toast('صلاحية الإدارة مطلوبة.');
- const shop=$('newProdStore').value,name=$('newProdName').value.trim(),price=Number($('newProdPrice').value),qty=Number($('newProdQty').value||0),imageUrl=$('newProdImage').value.trim(),imageFile=$('newProdImageFile')?.files?.[0],description=$('newProdDesc').value.trim();
+ if(!['admin','merchant'].includes(state.role))return toast('تسجيل الدخول كتاجر أو مدير مطلوب.');
+ const merchant=state.role==='merchant',shop=merchant?$('merchantProdStore').value:$('newProdStore').value,name=$(merchant?'merchantProdName':'newProdName').value.trim(),price=Number($(merchant?'merchantProdPrice':'newProdPrice').value),qty=Number($(merchant?'merchantProdQty':'newProdQty').value||0),imageUrl=$(merchant?'merchantProdImage':'newProdImage').value.trim(),imageFile=$(merchant?'merchantProdImageFile':'newProdImageFile')?.files?.[0],description=$(merchant?'merchantProdDesc':'newProdDesc').value.trim();
  if(!shop||name.length<2||!Number.isFinite(price)||price<=0||!Number.isInteger(qty)||qty<0)return toast('تحقق من المتجر والاسم والسعر والكمية.');
  if(imageUrl&&!/^https?:\/\//i.test(imageUrl))return toast('رابط الصورة يجب أن يبدأ بـ https:// أو http://');
  let finalImageUrl=imageUrl||null;try{if(imageFile)finalImageUrl=await uploadProductImage(shop,imageFile);}catch(e){return errorToast('تعذر رفع صورة المنتج',e);}
  const r=await db.from('ws_products').insert({shop_id:shop,name,price,description,image_url:finalImageUrl,stock_quantity:qty,is_available:qty>0});if(r.error)return errorToast('تعذر إضافة المنتج',r.error);
- ['newProdName','newProdPrice','newProdQty','newProdImage','newProdDesc'].forEach(id=>$(id).value='');if($('newProdImageFile'))$('newProdImageFile').value='';$('newProdQty').value='0';await refreshCatalog();renderAdminView();toast('تم حفظ المنتج وبيانات مخزونه.');
+ const ids=merchant?['merchantProdName','merchantProdPrice','merchantProdQty','merchantProdImage','merchantProdDesc']:['newProdName','newProdPrice','newProdQty','newProdImage','newProdDesc'];ids.forEach(id=>$(id).value='');const file=$(merchant?'merchantProdImageFile':'newProdImageFile');if(file)file.value='';$(merchant?'merchantProdQty':'newProdQty').value='0';await refreshCatalog();if(merchant)renderMerchantView();else renderAdminView();toast('تم حفظ المنتج وبيانات مخزونه.');
 }
 async function updateProductInventory(id){
  if(state.role!=='admin')return toast('صلاحية الإدارة مطلوبة.');
  const price=Number($('inv-price-'+id).value),qty=Number($('inv-qty-'+id).value),image_url=$('inv-image-'+id).value.trim();
  if(!Number.isFinite(price)||price<=0||!Number.isInteger(qty)||qty<0||(image_url&&!/^https?:\/\//i.test(image_url)))return toast('تحقق من السعر والكمية ورابط الصورة.');
- const r=await db.from('ws_products').update({price,stock_quantity:qty,is_available:qty>0,image_url:image_url||null,updated_at:new Date().toISOString()}).eq('id',id);
+ let query=db.from('ws_products').update({price,stock_quantity:qty,is_available:qty>0,image_url:image_url||null,updated_at:new Date().toISOString()}).eq('id',id);if(state.role==='merchant')query=query.in('shop_id',state.stores.map(x=>x.id));const r=await query;
  if(r.error)return errorToast('تعذر تحديث بيانات المنتج',r.error);
  await refreshCatalog();renderAdminView();toast('تم تحديث السعر والمخزون وحالة التوفر.');
 }
