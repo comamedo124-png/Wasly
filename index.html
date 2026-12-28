@@ -29,7 +29,7 @@
           <h1 class="font-extrabold text-lg leading-none text-emerald-700">وصلّي</h1>
           <button onclick="event.stopPropagation(); editDeliveryAddress()" class="flex items-center gap-1 text-xs text-slate-500 mt-0.5 hover:text-emerald-600">
             <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-600"></i>
-            <span id="headerAddress">سيدي سالم - وسط البلد</span>
+            <span id="headerAddress">اختر عنوان التوصيل</span>
             <i data-lucide="chevron-down" class="w-3 h-3"></i>
           </button>
         </div>
@@ -143,8 +143,8 @@
           <i data-lucide="bike" class="w-8 h-8"></i>
         </div>
         <h2 class="font-extrabold text-xl">بوابة المندوب / الطيار</h2>
-        <p class="text-xs text-slate-500">أدخل رمز الدخول الخاص بك (الافتراضي للتجربة: <strong>0000</strong>)</p>
-        <input id="courierPinInput" type="password" placeholder="رمز الدخول (0000)" class="w-full border border-slate-200 rounded-xl px-4 py-3 text-center font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        <p class="text-xs text-slate-500">سجّل الدخول بحساب المندوب المعتمد</p>
+        <input id="courierEmailInput" type="email" placeholder="البريد الإلكتروني" class="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" /><input id="courierPasswordInput" type="password" autocomplete="current-password" placeholder="كلمة المرور" class="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
         <button onclick="loginCourier()" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 rounded-xl transition">دخول</button>
       </div>
 
@@ -168,8 +168,8 @@
           <i data-lucide="shield-check" class="w-8 h-8"></i>
         </div>
         <h2 class="font-extrabold text-xl">لوحة تحكم الإدارة</h2>
-        <p class="text-xs text-slate-500">أدخل رمز الإدارة (الافتراضي للتجربة: <strong>1234</strong>)</p>
-        <input id="adminPinInput" type="password" placeholder="رمز الدخول (1234)" class="w-full border border-slate-200 rounded-xl px-4 py-3 text-center font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <p class="text-xs text-slate-500">سجّل الدخول بحساب الإدارة المعتمد</p>
+        <input id="adminEmailInput" type="email" autocomplete="username" placeholder="البريد الإلكتروني" class="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" /><input id="adminPasswordInput" type="password" autocomplete="current-password" placeholder="كلمة المرور" class="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         <button onclick="loginAdmin()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-xl transition">دخول الإدارة</button>
       </div>
 
@@ -201,7 +201,7 @@
           <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
             <h3 class="font-bold">إضافة متجر جديد</h3>
             <div class="grid grid-cols-1 md:grid-cols-4 gap-2">
-              <input id="newStoreName" placeholder="اسم المتجر" class="border rounded-lg px-3 py-2 text-sm" />
+              <input id="newStoreName" placeholder="اسم المتجر" class="border rounded-lg px-3 py-2 text-sm" /><input id="newStorePhone" placeholder="هاتف المتجر" class="border rounded-lg px-3 py-2 text-sm" /><input id="newStoreAddress" placeholder="عنوان المتجر" class="border rounded-lg px-3 py-2 text-sm" />
               <select id="newStoreCat" class="border rounded-lg px-3 py-2 text-sm">
                 <option value="restaurant">مطعم</option>
                 <option value="supermarket">سوبرماركت</option>
@@ -240,20 +240,8 @@
           <div id="adminCouponsList" class="space-y-2"></div>
         </div>
 
-        <div id="adminSub-supabase" class="admin-sub hidden">
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3 max-w-xl">
-            <h3 class="font-bold text-lg">ربط الباك إند (Supabase)</h3>
-            <p class="text-xs text-slate-500">أدخل بيانات مشروعك من <strong>Project Settings &gt; API</strong> في Supabase لتفعيل المزامنة اللحظية.</p>
-            <input id="sbUrlInput" placeholder="https://YOUR_PROJECT_ID.supabase.co" class="w-full border rounded-lg px-3 py-2.5 text-sm font-mono" dir="ltr" />
-            <input id="sbKeyInput" placeholder="YOUR_ANON_PUBLIC_KEY" class="w-full border rounded-lg px-3 py-2.5 text-sm font-mono" dir="ltr" />
-            <div class="flex gap-2">
-              <button onclick="saveSupabaseConfig()" class="bg-emerald-600 text-white font-bold px-4 py-2 rounded-lg text-sm">حفظ وتفعيل الربط</button>
-              <button onclick="clearSupabaseConfig()" class="bg-slate-100 text-slate-700 font-bold px-4 py-2 rounded-lg text-sm">العودة للوضع المحلي</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+        <div id="adminSub-supabase" class="admin-sub hidden"><div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3 max-w-xl"><h3 class="font-bold text-lg">الاتصال المركزي</h3><p class="text-sm text-slate-600">الموقع متصل بقاعدة Smarthub الموحدة. لا تدخل مفاتيح API أو بيانات سرية من المتصفح.</p><p id="backendModeBadge" class="text-xs font-bold text-emerald-700">جارٍ فحص الاتصال...</p><button onclick="refreshData()" class="bg-emerald-600 text-white font-bold px-4 py-2 rounded-lg text-sm">تحديث البيانات</button></div></div>
+        
 
   </main>
 
@@ -320,7 +308,7 @@
   <!-- Toast -->
   <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-lg hidden"></div>
 
-  <script>
+  <script type="text/plain" id="legacy-demo-script">
     // ============== DEFAULT SEED DATA ==============
     const DEFAULT_STORES = [
       { id: 's1', name: 'مطعم الشيف للمشويات', category: 'restaurant', delivery_fee: 15, delivery_time: '25-35 دقيقة', rating: 4.8, is_open: true, image_url: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&q=80' },
@@ -924,5 +912,6 @@
     initSupabase();
     switchTab('home');
   </script>
+  <script src="./wasly-app.js"></script>
 </body>
 </html>
