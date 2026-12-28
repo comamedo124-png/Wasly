@@ -144,7 +144,7 @@ async function loginRole(role){
   const r=await db.auth.signInWithPassword({email,password});if(r.error)throw r.error;
   state.user=r.data.user;await loadRole();
   if(state.role!==role){await db.auth.signOut();await ensureSession();throw new Error('الحساب لا يحمل صلاحية '+(isAdmin?'الإدارة':'المندوب'));}
-  await refreshOrders();if(isAdmin)renderAdminView();else renderCourierView();toast('تم تسجيل الدخول بنجاح.');
+  await refreshOrders();if(isAdmin){await refreshCatalog();renderAdminView();}else renderCourierView();toast('تم تسجيل الدخول بنجاح.');
  }catch(e){errorToast('تعذر تسجيل الدخول',e);try{await ensureSession();}catch(x){console.error(x);}}
 }
 function loginAdmin(){return loginRole('admin');}
