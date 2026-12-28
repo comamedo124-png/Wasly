@@ -69,6 +69,7 @@
         <button data-tab="home" onclick="switchTab('home')" class="nav-btn px-4 py-2 rounded-lg transition">الرئيسية</button>
         <button data-tab="orders" onclick="switchTab('orders')" class="nav-btn px-4 py-2 rounded-lg transition">طلباتي</button>
         <button data-tab="courier" onclick="switchTab('courier')" class="nav-btn px-4 py-2 rounded-lg transition">المندوب</button>
+        <button data-tab="merchant" onclick="switchTab('merchant')" class="nav-btn px-4 py-2 rounded-lg transition">التاجر</button>
         <button data-tab="admin" onclick="switchTab('admin')" class="nav-btn px-4 py-2 rounded-lg transition">الإدارة</button>
       </nav>
 
@@ -177,6 +178,26 @@
         </div>
         <div id="courierStats" class="grid grid-cols-3 gap-3"></div>
         <div id="courierOrdersList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <section id="view-merchant" class="view-section hidden space-y-4">
+      <div id="merchantLoginCard" class="max-w-md mx-auto bg-white p-6 rounded-2xl border shadow-sm text-center space-y-4 mt-6">
+        <h2 class="font-extrabold text-xl">بوابة التاجر</h2><p class="text-xs text-slate-500">الدخول بحساب التاجر المعتمد من الإدارة</p>
+        <input id="merchantEmailInput" type="email" autocomplete="username" placeholder="البريد الإلكتروني" class="w-full border rounded-xl px-4 py-3 text-sm">
+        <input id="merchantPasswordInput" type="password" autocomplete="current-password" placeholder="كلمة المرور" class="w-full border rounded-xl px-4 py-3 text-sm">
+        <button onclick="loginMerchant()" class="w-full bg-teal-700 text-white font-bold py-3 rounded-xl">دخول التاجر</button>
+      </div>
+      <div id="merchantDashboard" class="hidden space-y-4">
+        <div class="flex items-center justify-between"><h2 class="font-extrabold text-xl">إدارة متجري</h2><button onclick="logoutAdmin()" class="text-xs text-rose-600 bg-rose-50 px-3 py-2 rounded-lg">خروج</button></div>
+        <div id="merchantStats" class="grid grid-cols-2 md:grid-cols-4 gap-2"></div>
+        <section class="bg-white border rounded-2xl p-4 space-y-3"><h3 class="font-bold">إضافة منتج</h3>
+          <select id="merchantProdStore" class="w-full border rounded-xl p-2"></select>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><input id="merchantProdName" placeholder="اسم المنتج"><input id="merchantProdPrice" type="number" min="0.01" step="0.01" placeholder="السعر"><input id="merchantProdQty" type="number" min="0" value="0" placeholder="الكمية"><input id="merchantProdImage" placeholder="رابط الصورة (اختياري)"><input id="merchantProdImageFile" type="file" accept="image/jpeg,image/png,image/webp"><input id="merchantProdDesc" placeholder="وصف المنتج"></div>
+          <button onclick="addProduct()" class="bg-teal-700 text-white font-bold rounded-xl px-5 py-2">حفظ المنتج</button>
+        </section>
+        <section class="bg-white border rounded-2xl p-4 space-y-3"><h3 class="font-bold">منتجاتي ومخزوني</h3><div id="merchantProducts" class="space-y-2"></div></section>
+        <section class="bg-white border rounded-2xl p-4 space-y-3"><h3 class="font-bold">طلبات متجري</h3><div id="merchantOrders" class="space-y-3"></div></section>
       </div>
     </section>
 
@@ -332,7 +353,7 @@
   </div>
 
   <!-- Mobile Bottom Navigation -->
-  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 grid grid-cols-4 py-2 text-xs font-bold">
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 grid grid-cols-5 py-2 text-xs font-bold">
     <button onclick="switchTab('home')" data-tab="home" class="mobile-nav-btn flex flex-col items-center gap-0.5 text-emerald-600">
       <i data-lucide="home" class="w-5 h-5"></i><span>الرئيسية</span>
     </button>
@@ -342,6 +363,7 @@
     <button onclick="switchTab('courier')" data-tab="courier" class="mobile-nav-btn flex flex-col items-center gap-0.5 text-slate-500">
       <i data-lucide="bike" class="w-5 h-5"></i><span>المندوب</span>
     </button>
+    <button onclick="switchTab('merchant')" data-tab="merchant" class="mobile-nav-btn flex flex-col items-center gap-0.5 text-slate-500"><i data-lucide="store" class="w-5 h-5"></i><span>التاجر</span></button>
     <button onclick="switchTab('admin')" data-tab="admin" class="mobile-nav-btn flex flex-col items-center gap-0.5 text-slate-500">
       <i data-lucide="shield" class="w-5 h-5"></i><span>الإدارة</span>
     </button>
