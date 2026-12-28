@@ -69,11 +69,12 @@ function saveCart(){localStorage.setItem('ws_cart',JSON.stringify(state.cart));l
 function updateCartBadge(){const el=$('cartCountBadge');if(el)el.textContent=state.cart.reduce((n,i)=>n+Number(i.qty||0),0);}
 function switchTab(tab){
  if(tab==='admin'&&state.role!=='admin'&&state.role!=='customer')return toast('هذه الصفحة للإدارة فقط');
+ if(tab==='merchant'&&state.role!=='merchant'&&state.role!=='customer')return toast('هذه الصفحة للتجار المعتمدين فقط');
  if(tab==='courier'&&state.role!=='driver'&&state.role!=='customer')return toast('هذه الصفحة للمندوبين المعتمدين فقط');
  document.querySelectorAll('.view-section').forEach(x=>x.classList.add('hidden'));
  const v=$('view-'+tab);if(v)v.classList.remove('hidden');
  document.querySelectorAll('.nav-btn,.mobile-nav-btn').forEach(x=>{const a=x.dataset.tab===tab;x.classList.toggle('text-emerald-600',a);x.classList.toggle('text-slate-500',!a);});
- if(tab==='home')renderHome();if(tab==='orders')renderCustomerOrders();if(tab==='admin')renderAdminView();if(tab==='courier')renderCourierView();
+ if(tab==='home')renderHome();if(tab==='orders')renderCustomerOrders();if(tab==='admin')renderAdminView();if(tab==='courier')renderCourierView();if(tab==='merchant')renderMerchantView();
  window.scrollTo({top:0,behavior:'smooth'});window.lucide&&window.lucide.createIcons();
 }
 function setCategory(c){state.category=c;renderHome();}
@@ -141,18 +142,19 @@ async function renderCustomerOrders(){
  el.innerHTML=state.orders.map(o=>{const st=STATUS[o.status]||STATUS.pending;return '<article class="bg-white rounded-2xl border p-4 shadow-sm space-y-3"><div class="flex justify-between gap-2"><b>طلب '+esc(o.order_number)+'</b><span class="text-xs font-bold px-2.5 py-1 rounded-full '+st[1]+'">'+st[0]+'</span></div><p class="text-xs text-slate-500">'+new Date(o.created_at).toLocaleString('ar-EG')+' · '+esc(o.delivery_address)+'</p><div class="text-xs bg-slate-50 rounded-xl p-3 space-y-1">'+(o.ws_order_items||[]).map(i=>'<div>'+i.quantity+' × '+esc(i.product_name)+' — '+money(i.unit_price*i.quantity)+'</div>').join('')+'</div><div class="flex justify-between border-t pt-2"><span>الإجمالي</span><b class="text-emerald-700">'+money(o.total)+'</b></div></article>';}).join('');
 }
 async function loginRole(role){
- const isAdmin=role==='admin',email=$(isAdmin?'adminEmailInput':'courierEmailInput').value.trim(),password=$(isAdmin?'adminPasswordInput':'courierPasswordInput').value;
+ const isAdmin=role==='admin',prefix=isAdmin?'admin':role==='driver'?'courier':'merchant',email=$(prefix+'EmailInput').value.trim(),password=$(prefix+'PasswordInput').value;
  if(!email||!password)return toast('أدخل البريد الإلكتروني وكلمة المرور.');
  try{
   const old=await db.auth.getSession();if(old.data.session)await db.auth.signOut();
   const r=await db.auth.signInWithPassword({email,password});if(r.error)throw r.error;
   state.user=r.data.user;await loadRole();
-  if(state.role!==role){await db.auth.signOut();await ensureSession();throw new Error('الحساب لا يحمل صلاحية '+(isAdmin?'الإدارة':'المندوب'));}
-  await refreshOrders();if(isAdmin){await refreshCatalog();renderAdminView();}else renderCourierView();toast('تم تسجيل الدخول بنجاح.');
+  if(state.role!==role){await db.auth.signOut();await ensureSession();throw new Error('الحساب لا يحمل الصلاحية المطلوبة.');}
+  await refreshCatalog();await refreshOrders();if(isAdmin)renderAdminView();else if(role==='driver')renderCourierView();else renderMerchantView();toast('تم تسجيل الدخول بنجاح.');
  }catch(e){errorToast('تعذر تسجيل الدخول',e);try{await ensureSession();}catch(x){console.error(x);}}
 }
 function loginAdmin(){return loginRole('admin');}
 function loginCourier(){return loginRole('driver');}
+function loginMerchant(){return loginRole('merchant');}
 async function logoutStaff(){
  try{await db.auth.signOut();state.user=null;state.role='customer';state.profile=null;await ensureSession();await refreshData();switchTab('home');}
  catch(e){errorToast('تعذر تسجيل الخروج',e);}
@@ -305,9 +307,25 @@ async function deleteCoupon(id){
 }
 async function renderMerchantView(){
  if(state.role!=='merchant')return;
- await refreshOrders();
- const own=state.orders.length;
- toast('تم تحميل '+own+' طلب خاص بمتجرك. إدارة المنتجات متاحة من تطبيق التاجر عند إصداره.');
+ const login=$('merchantLoginCard'),dash=$('merchantDashboard');
+ if(!login||!dash)return;
+ login.classList.add('hidden');dash.classList.remove('hidden');
+ try{
+  const shopRes=await db.from('sh_shops').select('*').eq('created_by',state.user.id).order('created_at',{ascending:false});
+  if(shopRes.error)throw shopRes.error;
+  state.stores=shopRes.data||[];
+  const ids=state.stores.map(s=>s.id);
+  if(ids.length){
+   const pr=await db.from('ws_products').select('*').in('shop_id',ids).order('created_at',{ascending:false});
+   if(pr.error)throw pr.error;
+   state.products=(pr.data||[]).map(p=>({...p,store_id:p.shop_id,price:Number(p.price),stock_quantity:Number(p.stock_quantity||0)}));
+  }else state.products=[];
+  await refreshOrders();
+  $('merchantProdStore').innerHTML=state.stores.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
+  $('merchantStats').innerHTML=[['المتاجر',state.stores.length],['المنتجات',state.products.length],['طلبات جديدة',state.orders.filter(o=>o.status==='pending').length],['مكتملة',state.orders.filter(o=>o.status==='delivered').length]].map(x=>'<div class="bg-white border rounded-xl p-3"><div class="text-xs text-slate-500">'+x[0]+'</div><b class="text-xl">'+x[1]+'</b></div>').join('');
+  $('merchantProducts').innerHTML=state.products.map(p=>'<div class="bg-white border rounded-xl p-3 space-y-2"><b>'+esc(p.name)+'</b><p class="text-xs text-slate-500">المخزون: '+p.stock_quantity+'</p><div class="grid grid-cols-3 gap-2"><input id="inv-price-'+p.id+'" type="number" value="'+p.price+'" aria-label="السعر"><input id="inv-qty-'+p.id+'" type="number" value="'+p.stock_quantity+'" aria-label="الكمية"><input id="inv-image-'+p.id+'" value="'+esc(p.image_url||'')+'" placeholder="رابط الصورة"></div><button onclick="updateProductInventory(\''+p.id+'\')" class="bg-teal-700 text-white rounded-lg px-3 py-2 text-xs">حفظ التعديلات</button></div>').join('')||'<p class="text-sm text-slate-500">لا توجد منتجات بعد.</p>';
+  $('merchantOrders').innerHTML=state.orders.map(o=>'<article class="bg-white border rounded-xl p-3 space-y-2"><b>طلب '+esc(o.order_number)+'</b><p class="text-xs">'+esc(o.customer_name)+' · '+esc(o.customer_phone)+'</p><p class="text-xs">'+esc(o.delivery_address)+'</p><b>'+money(o.total)+'</b><p class="text-xs">'+(STATUS[o.status]?.[0]||o.status)+'</p><div class="flex gap-2">'+(o.status==='pending'?'<button onclick="updateOrderStatus(\''+o.id+'\',\'accepted\')" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs">قبول</button>':'')+(o.status==='accepted'?'<button onclick="updateOrderStatus(\''+o.id+'\',\'preparing\')" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-xs">بدء التجهيز</button>':'')+(o.status==='preparing'?'<button onclick="updateOrderStatus(\''+o.id+'\',\'ready\')" class="bg-cyan-700 text-white px-3 py-2 rounded-lg text-xs">جاهز للمندوب</button>':'')+'</div></article>').join('')||'<p class="text-sm text-slate-500">لا توجد طلبات حتى الآن.</p>';
+ }catch(e){errorToast('تعذر تحميل لوحة التاجر',e);}
 }
 function exportOrdersCSV(){
  if(state.role!=='admin'||!state.orders.length)return toast('لا توجد طلبات متاحة للتصدير.');
@@ -318,7 +336,7 @@ function exportOrdersCSV(){
 function editDeliveryAddress(){const next=prompt('أدخل عنوان التوصيل:',state.address);if(next&&next.trim()){state.address=next.trim();$('headerAddress').textContent=state.address;$('custAddress').value=state.address;saveCart();}}
 function handlePrescriptionUpload(){toast('رفع الروشتة سيتاح بعد تجهيز مساحة التخزين الآمنة. لم يتم حفظ الملف محليًا.');}
 function copyCoupon(code){navigator.clipboard?.writeText(code);toast('تم نسخ الكود '+code);}
-Object.assign(window,{switchTab,renderHome,setCategory,openStore,addToCart,changeQty,openCart,closeCart,applyCoupon,placeOrder,loginAdmin,loginCourier,logoutAdmin,logoutCourier,switchAdminSubTab,renderAdminOrders,assignCourier,loadAdminTeam,inviteStaff,saveStaffRole,renderAdminShops,loadAdminShops,setShopStatus,toggleShopOpen,assignShopMerchant,updateOrderStatus,addStore,addProduct,updateProductInventory,bulkAddProducts,addCoupon,deleteCoupon,exportOrdersCSV,editDeliveryAddress,handlePrescriptionUpload,copyCoupon,refreshData});
+Object.assign(window,{switchTab,renderHome,setCategory,openStore,addToCart,changeQty,openCart,closeCart,applyCoupon,placeOrder,loginAdmin,loginCourier,loginMerchant,logoutAdmin,logoutCourier,switchAdminSubTab,renderAdminOrders,assignCourier,loadAdminTeam,inviteStaff,saveStaffRole,renderAdminShops,loadAdminShops,setShopStatus,toggleShopOpen,assignShopMerchant,updateOrderStatus,addStore,addProduct,updateProductInventory,bulkAddProducts,addCoupon,deleteCoupon,exportOrdersCSV,editDeliveryAddress,handlePrescriptionUpload,copyCoupon,refreshData});
 db.auth.onAuthStateChange(async(_event,session)=>{if(session?.user){state.user=session.user;try{await loadRole();}catch(e){console.error(e);}}});
 (async()=>{
  try{await ensureSession();await refreshCatalog();await refreshOrders();subscribeRealtime();if(state.address){$('headerAddress').textContent=state.address;$('custAddress').value=state.address;}updateCartBadge();switchTab('home');}
