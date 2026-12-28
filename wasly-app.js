@@ -4,7 +4,7 @@ const URL_SB='https://cefoaftjqubxjeyhwnxm.supabase.co';
 const KEY_SB='sb_publishable_7OHpAu3Xtc2iAuWf-uggFw_7GsWX4rX';
 const db=window.supabase.createClient(URL_SB,KEY_SB,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
-const state={user:null,role:'customer',profile:null,stores:[],products:[],coupons:[],merchants:[],orders:[],cart:JSON.parse(localStorage.getItem('ws_cart')||'[]'),address:localStorage.getItem('ws_address')||'',category:'all',activeStoreId:null,appliedCoupon:null};
+const state={user:null,role:'customer',profile:null,stores:[],products:[],coupons:[],merchants:[],staff:[],orders:[],cart:JSON.parse(localStorage.getItem('ws_cart')||'[]'),address:localStorage.getItem('ws_address')||'',category:'all',activeStoreId:null,appliedCoupon:null};
 const STATUS={pending:['قيد الانتظار','bg-amber-100 text-amber-800'],accepted:['تم القبول','bg-blue-100 text-blue-800'],preparing:['جاري التحضير','bg-indigo-100 text-indigo-800'],ready:['جاهز للاستلام','bg-cyan-100 text-cyan-800'],on_the_way:['في الطريق إليك','bg-purple-100 text-purple-800'],delivered:['تم التوصيل','bg-emerald-100 text-emerald-800'],cancelled:['ملغي','bg-rose-100 text-rose-800']};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>Number(n||0).toFixed(2).replace(/\.00$/,'')+' ج.م';
@@ -28,13 +28,13 @@ async function ensureSession(){
 }
 async function refreshCatalog(){
  const results=await Promise.all([
-  db.from('sh_shops').select('*').eq('status','approved').eq('is_open',true).order('created_at',{ascending:false}),
+  (state.role==='admin'?db.from('sh_shops').select('*'):db.from('sh_shops').select('*').eq('status','approved').eq('is_open',true)).order('created_at',{ascending:false}),
   (state.role==='admin'?db.from('ws_products').select('*'):db.from('ws_products').select('*').eq('is_available',true)).order('created_at',{ascending:false}),
   db.from('ws_coupons').select('id,code,discount_type,discount_value,active,starts_at,ends_at').eq('active',true)
  ]);
- const merchants=state.role==='admin'?await db.from('sh_profiles').select('id,full_name').eq('role','merchant').order('full_name',{ascending:true}):{data:[],error:null};
+ const merchants=state.role==='admin'?await db.from('sh_profiles').select('id,full_name,role,created_at').in('role',['merchant','driver']).order('created_at',{ascending:false}):{data:[],error:null};
  if(merchants.error)throw merchants.error;
- state.merchants=merchants.data||[];
+ state.staff=merchants.data||[];state.merchants=state.staff.filter(x=>x.role==='merchant');
  results.forEach(r=>{if(r.error)throw r.error;});
  state.stores=(results[0].data||[]).map(s=>({...s,delivery_fee:Number(s.delivery_fee||0),delivery_time:s.delivery_time||'25-35 دقيقة'}));
  state.products=(results[1].data||[]).map(p=>({...p,store_id:p.shop_id,price:Number(p.price),stock_quantity:Number(p.stock_quantity||0)}));
@@ -157,6 +157,7 @@ async function logoutStaff(){
 function logoutAdmin(){return logoutStaff();}
 function logoutCourier(){return logoutStaff();}
 function switchAdminSubTab(s){
+ if(s==='team')loadAdminTeam();if(s==='stores')loadAdminShops();
  document.querySelectorAll('.admin-sub').forEach(x=>x.classList.add('hidden'));if($('adminSub-'+s))$('adminSub-'+s).classList.remove('hidden');
  document.querySelectorAll('.admin-sub-btn').forEach(x=>x.className=x.dataset.sub===s?'admin-sub-btn px-3.5 py-1.5 rounded-lg text-sm font-bold bg-slate-900 text-white':'admin-sub-btn px-3.5 py-1.5 rounded-lg text-sm font-bold bg-white border');
 }
@@ -171,6 +172,7 @@ async function renderAdminView(){
  $('newProdStore').innerHTML=state.stores.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join('');if($('bulkProdStore'))$('bulkProdStore').innerHTML=$('newProdStore').innerHTML;
  $('adminProductsList').innerHTML=state.products.map(p=>'<div class="bg-white border rounded-xl p-3 space-y-2">'+(p.image_url?'<img src="'+esc(p.image_url)+'" class="w-full h-28 object-cover rounded-lg" alt="">':'')+'<b class="text-sm">'+esc(p.name)+'</b><div class="grid grid-cols-2 gap-2"><label class="text-xs">السعر<input id="inv-price-'+p.id+'" type="number" min="0" step="0.01" value="'+p.price+'" class="w-full border rounded-lg p-2 mt-1"></label><label class="text-xs">الكمية<input id="inv-qty-'+p.id+'" type="number" min="0" step="1" value="'+p.stock_quantity+'" class="w-full border rounded-lg p-2 mt-1"></label></div><input id="inv-image-'+p.id+'" type="url" value="'+esc(p.image_url||'')+'" placeholder="رابط الصورة" class="w-full border rounded-lg p-2 text-xs"><p class="text-xs '+(p.stock_quantity>0?'text-emerald-700':'text-rose-600')+'">'+(p.stock_quantity>0?'متاح في المخزون':'نفد المخزون')+'</p><button onclick="updateProductInventory(\''+p.id+'\')" class="bg-slate-900 text-white text-xs font-bold px-3 py-2 rounded-lg">حفظ تعديل المخزون والسعر</button></div>').join('')||'<p class="text-xs text-slate-500">لا توجد منتجات مسجلة بعد.</p>';
  $('newStoreMerchant').innerHTML='<option value="">بدون تاجر محدد</option>'+state.merchants.map(m=>'<option value="'+m.id+'">'+esc(m.full_name||'حساب تاجر')+'</option>').join('');
+ renderAdminShops();renderAdminTeam();
  $('adminCouponsList').innerHTML=state.coupons.map(c=>'<div class="bg-white border rounded-xl p-3 flex justify-between"><div><b>'+esc(c.code)+'</b> · '+esc(c.discount_type)+' · '+money(c.discount_value)+'</div><button onclick="deleteCoupon(\''+c.id+'\')" class="text-xs text-rose-600 font-bold">حذف</button></div>').join('')||'<p class="text-sm text-slate-500">لا توجد كوبونات.</p>';
  }catch(e){errorToast('تعذر تحميل لوحة الإدارة',e);}
 }
@@ -181,8 +183,39 @@ function renderAdminOrders(){
   const hay=[o.order_number,o.customer_name,o.customer_phone,o.sh_shops?.name].join(' ').toLowerCase();
   return (!q||hay.includes(q))&&(!status||o.status===status);
  });
- host.innerHTML=rows.map(o=>'<article class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><b class="text-sm">طلب '+esc(o.order_number)+'</b><div class="text-xs text-slate-500 mt-1">'+esc(o.sh_shops?.name||'متجر')+' · '+new Date(o.created_at).toLocaleString('ar-EG')+'</div></div><div class="flex items-center gap-2"><b class="text-emerald-700">'+money(o.total)+'</b><select onchange="updateOrderStatus(\\''+o.id+'\\',this.value)" class="text-xs border rounded-lg px-2 py-2">'+Object.keys(STATUS).map(k=>'<option value="'+k+'" '+(o.status===k?'selected':'')+'>'+STATUS[k][0]+'</option>').join('')+'</select></div></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-50 rounded-xl p-3"><div>👤 '+esc(o.customer_name)+'</div><div>📞 '+esc(o.customer_phone)+'</div><div class="sm:col-span-2">📍 '+esc(o.delivery_address)+'</div></div><div class="text-xs space-y-1">'+(o.ws_order_items||[]).map(i=>'<div class="flex justify-between gap-2"><span>'+i.quantity+' × '+esc(i.product_name)+'</span><b>'+money(i.unit_price*i.quantity)+'</b></div>').join('')+'</div></article>').join('')||'<div class="bg-white border rounded-2xl p-6 text-center text-sm text-slate-500">'+(state.orders.length?'لا توجد طلبات تطابق البحث أو الفلتر.':'لا توجد طلبات مسجلة حتى الآن.')+'</div>';
+ host.innerHTML=rows.map(o=>'<article class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><b class="text-sm">طلب '+esc(o.order_number)+'</b><div class="text-xs text-slate-500 mt-1">'+esc(o.sh_shops?.name||'متجر')+' · '+new Date(o.created_at).toLocaleString('ar-EG')+'</div></div><div class="flex items-center gap-2"><b class="text-emerald-700">'+money(o.total)+'</b><select onchange="updateOrderStatus(&quot;'+o.id+'&quot;,this.value)" class="text-xs border rounded-lg px-2 py-2">'+Object.keys(STATUS).map(k=>'<option value="'+k+'" '+(o.status===k?'selected':'')+'>'+STATUS[k][0]+'</option>').join('')+'</select></div></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-50 rounded-xl p-3"><div>👤 '+esc(o.customer_name)+'</div><div>📞 '+esc(o.customer_phone)+'</div><div class="sm:col-span-2">📍 '+esc(o.delivery_address)+'</div></div><div class="text-xs space-y-1">'+(o.ws_order_items||[]).map(i=>'<div class="flex justify-between gap-2"><span>'+i.quantity+' × '+esc(i.product_name)+'</span><b>'+money(i.unit_price*i.quantity)+'</b></div>').join('')+'</div></article>').join('')||'<div class="bg-white border rounded-2xl p-6 text-center text-sm text-slate-500">'+(state.orders.length?'لا توجد طلبات تطابق البحث أو الفلتر.':'لا توجد طلبات مسجلة حتى الآن.')+'</div>';
 }
+async function loadAdminTeam(){
+ if(state.role!=='admin')return;
+ try{const r=await db.from('sh_profiles').select('id,full_name,role,created_at').in('role',['merchant','driver','admin']).order('created_at',{ascending:false});if(r.error)throw r.error;state.staff=r.data||[];state.merchants=state.staff.filter(x=>x.role==='merchant');renderAdminTeam();$('newStoreMerchant').innerHTML='<option value="">بدون تاجر محدد</option>'+state.merchants.map(m=>'<option value="'+m.id+'">'+esc(m.full_name||'حساب تاجر')+'</option>').join('');}
+ catch(e){errorToast('تعذر تحميل حسابات الفريق',e);}
+}
+function renderAdminTeam(){
+ const host=$('adminTeamList');if(!host)return;
+ host.innerHTML=state.staff.map(u=>'<div class="border rounded-xl p-3 flex flex-wrap items-center justify-between gap-3"><div class="min-w-0"><b class="text-sm">'+esc(u.full_name||'بدون اسم')+'</b><div class="text-[11px] text-slate-500 break-all">'+esc(u.id)+'</div><div class="text-[11px] text-slate-500">'+new Date(u.created_at).toLocaleDateString('ar-EG')+'</div></div><div class="flex items-center gap-2"><select id="staff-role-'+u.id+'" class="border rounded-lg px-2 py-2 text-xs"><option value="merchant" '+(u.role==='merchant'?'selected':'')+'>تاجر</option><option value="driver" '+(u.role==='driver'?'selected':'')+'>مندوب</option><option value="admin" '+(u.role==='admin'?'selected':'')+' disabled>مدير</option></select><button onclick="saveStaffRole(&quot;'+u.id+'&quot;)" class="bg-slate-900 text-white rounded-lg px-3 py-2 text-xs font-bold">حفظ الدور</button></div></div>').join('')||'<p class="text-sm text-slate-500">لا توجد حسابات تجار أو مندوبين حتى الآن.</p>';
+}
+async function saveStaffRole(id){
+ if(state.role!=='admin')return toast('غير مصرح.');
+ const role=$('staff-role-'+id)?.value;if(!['merchant','driver'].includes(role))return toast('الدور غير صالح.');
+ const r=await db.from('sh_profiles').update({role}).eq('id',id).in('role',['merchant','driver']);if(r.error)return errorToast('تعذر تحديث الصلاحية',r.error);
+ await loadAdminTeam();await refreshCatalog();toast('تم تحديث دور الحساب.');
+}
+async function inviteStaff(){
+ if(state.role!=='admin')return toast('غير مصرح.');
+ const full_name=$('staffInviteName').value.trim(),email=$('staffInviteEmail').value.trim(),role=$('staffInviteRole').value;
+ if(full_name.length<2||!email.includes('@'))return toast('أدخل الاسم والبريد الإلكتروني بشكل صحيح.');
+ try{const r=await db.functions.invoke('wasly-admin-invite',{body:{full_name,email,role}});if(r.error)throw r.error;if(r.data?.error)throw new Error(r.data.error);
+ $('staffInviteName').value='';$('staffInviteEmail').value='';await loadAdminTeam();toast('تم إرسال دعوة تفعيل الحساب بنجاح.');}
+ catch(e){errorToast('تعذر إرسال الدعوة',e);}
+}
+function renderAdminShops(){
+ const host=$('adminShopsList');if(!host)return;
+ host.innerHTML=state.stores.map(shop=>'<article class="border rounded-xl p-3 space-y-2"><div class="flex flex-wrap justify-between gap-2"><div><b class="text-sm">'+esc(shop.name)+'</b><div class="text-xs text-slate-500">'+esc(shop.category)+' · '+esc(shop.phone||'بدون هاتف')+'</div><div class="text-xs '+(shop.status==='approved'?'text-emerald-700':'text-amber-700')+'">'+(shop.status==='approved'?'معتمد':'بانتظار الاعتماد')+' · '+(shop.is_open?'مفتوح':'مغلق')+'</div></div><div class="flex flex-wrap gap-2">'+(shop.status!=='approved'?'<button onclick="setShopStatus(&quot;'+shop.id+'&quot;,&quot;approved&quot;)" class="bg-emerald-600 text-white text-xs rounded-lg px-3 py-2">اعتماد المتجر</button>':'<button onclick="setShopStatus(&quot;'+shop.id+'&quot;,&quot;pending&quot;)" class="bg-amber-50 text-amber-700 text-xs rounded-lg px-3 py-2">إيقاف الاعتماد</button>')+'<button onclick="toggleShopOpen(&quot;'+shop.id+'&quot;,'+(!shop.is_open)+')" class="bg-slate-100 text-xs rounded-lg px-3 py-2">'+(shop.is_open?'إغلاق المتجر':'فتح المتجر')+'</button></div></div><div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2"><select id="shop-merchant-'+shop.id+'" class="border rounded-lg px-3 py-2 text-xs"><option value="">بدون تاجر</option>'+state.merchants.map(m=>'<option value="'+m.id+'" '+(shop.created_by===m.id?'selected':'')+'>'+esc(m.full_name||'تاجر')+'</option>').join('')+'</select><button onclick="assignShopMerchant(&quot;'+shop.id+'&quot;)" class="bg-slate-900 text-white rounded-lg px-3 py-2 text-xs">إسناد التاجر</button></div></article>').join('')||'<p class="text-sm text-slate-500">لا توجد متاجر مسجلة. أضف متجرًا أو استعد بيانات المتاجر الأصلية.</p>';
+}
+async function loadAdminShops(){if(state.role!=='admin')return;try{await refreshCatalog();renderAdminShops();}catch(e){errorToast('تعذر تحميل المتاجر',e);}}
+async function setShopStatus(id,status){if(state.role!=='admin'||!['approved','pending'].includes(status))return;const r=await db.from('sh_shops').update({status}).eq('id',id);if(r.error)return errorToast('تعذر تحديث اعتماد المتجر',r.error);await refreshCatalog();renderAdminShops();toast('تم تحديث حالة المتجر.');}
+async function toggleShopOpen(id,is_open){if(state.role!=='admin')return;const r=await db.from('sh_shops').update({is_open}).eq('id',id);if(r.error)return errorToast('تعذر تحديث حالة المتجر',r.error);await refreshCatalog();renderAdminShops();toast(is_open?'تم فتح المتجر':'تم إغلاق المتجر');}
+async function assignShopMerchant(id){if(state.role!=='admin')return;const merchant_id=$('shop-merchant-'+id).value||null;const r=await db.from('sh_shops').update({created_by:merchant_id}).eq('id',id);if(r.error)return errorToast('تعذر إسناد المتجر',r.error);await refreshCatalog();renderAdminShops();toast('تم تحديث التاجر المسؤول عن المتجر.');}
 async function renderCourierView(){
  const ok=state.role==='driver';$('courierLoginCard').classList.toggle('hidden',ok);$('courierDashboard').classList.toggle('hidden',!ok);if(!ok)return;
  try{
@@ -270,7 +303,7 @@ function exportOrdersCSV(){
 function editDeliveryAddress(){const next=prompt('أدخل عنوان التوصيل:',state.address);if(next&&next.trim()){state.address=next.trim();$('headerAddress').textContent=state.address;$('custAddress').value=state.address;saveCart();}}
 function handlePrescriptionUpload(){toast('رفع الروشتة سيتاح بعد تجهيز مساحة التخزين الآمنة. لم يتم حفظ الملف محليًا.');}
 function copyCoupon(code){navigator.clipboard?.writeText(code);toast('تم نسخ الكود '+code);}
-Object.assign(window,{switchTab,renderHome,setCategory,openStore,addToCart,changeQty,openCart,closeCart,applyCoupon,placeOrder,loginAdmin,loginCourier,logoutAdmin,logoutCourier,switchAdminSubTab,renderAdminOrders,updateOrderStatus,addStore,addProduct,updateProductInventory,bulkAddProducts,addCoupon,deleteCoupon,exportOrdersCSV,editDeliveryAddress,handlePrescriptionUpload,copyCoupon,refreshData});
+Object.assign(window,{switchTab,renderHome,setCategory,openStore,addToCart,changeQty,openCart,closeCart,applyCoupon,placeOrder,loginAdmin,loginCourier,logoutAdmin,logoutCourier,switchAdminSubTab,renderAdminOrders,loadAdminTeam,inviteStaff,saveStaffRole,renderAdminShops,loadAdminShops,setShopStatus,toggleShopOpen,assignShopMerchant,updateOrderStatus,addStore,addProduct,updateProductInventory,bulkAddProducts,addCoupon,deleteCoupon,exportOrdersCSV,editDeliveryAddress,handlePrescriptionUpload,copyCoupon,refreshData});
 db.auth.onAuthStateChange(async(_event,session)=>{if(session?.user){state.user=session.user;try{await loadRole();}catch(e){console.error(e);}}});
 (async()=>{
  try{await ensureSession();await refreshCatalog();await refreshOrders();subscribeRealtime();if(state.address){$('headerAddress').textContent=state.address;$('custAddress').value=state.address;}updateCartBadge();switchTab('home');}
