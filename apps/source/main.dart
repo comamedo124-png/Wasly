@@ -271,6 +271,18 @@ class _WaslyAppState extends State<WaslyApp> {
               title: Text(shop['name']?.toString() ?? 'متجر', style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text('التوصيل ${money(shop['delivery_fee'])}'),
               children: list.isEmpty ? [const ListTile(title: Text('لا توجد منتجات متاحة'))] : list.map((p) => ListTile(
+                leading: (p['image_url']?.toString() ?? '').trim().isEmpty
+                    ? const Icon(Icons.shopping_bag_outlined)
+                    : ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          p['image_url'].toString(),
+                          width: 54,
+                          height: 54,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported),
+                        ),
+                      ),
                 title: Text(p['name'].toString()),
                 subtitle: Text(money(p['price'])),
                 trailing: IconButton(
