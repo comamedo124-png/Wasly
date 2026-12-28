@@ -61,8 +61,8 @@ async function refreshData(){
 function subscribeRealtime(){
  db.channel('wasly-live')
  .on('postgres_changes',{event:'*',schema:'public',table:'ws_orders'},async()=>{try{await refreshOrders();if(state.role==='admin')renderAdminView();if(state.role==='driver')renderCourierView();if(state.role==='merchant')renderMerchantView();if(state.role==='customer')renderCustomerOrders();}catch(e){console.error(e);}})
- .on('postgres_changes',{event:'*',schema:'public',table:'ws_products'},async()=>{try{await refreshCatalog();if(state.role==='admin')renderAdminView();}catch(e){console.error(e);}})
- .on('postgres_changes',{event:'*',schema:'public',table:'sh_shops'},async()=>{try{await refreshCatalog();if(state.role==='admin')renderAdminView();}catch(e){console.error(e);}})
+ .on('postgres_changes',{event:'*',schema:'public',table:'ws_products'},async()=>{try{await refreshCatalog();if(state.role==='admin')renderAdminView();if(state.role==='merchant')renderMerchantView();}catch(e){console.error(e);}})
+ .on('postgres_changes',{event:'*',schema:'public',table:'sh_shops'},async()=>{try{await refreshCatalog();if(state.role==='admin')renderAdminView();if(state.role==='merchant')renderMerchantView();}catch(e){console.error(e);}})
  .subscribe();
 }
 function saveCart(){localStorage.setItem('ws_cart',JSON.stringify(state.cart));localStorage.setItem('ws_address',state.address||'');updateCartBadge();}
