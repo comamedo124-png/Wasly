@@ -4,7 +4,7 @@ const URL_SB='https://cefoaftjqubxjeyhwnxm.supabase.co';
 const KEY_SB='sb_publishable_7OHpAu3Xtc2iAuWf-uggFw_7GsWX4rX';
 const db=window.supabase.createClient(URL_SB,KEY_SB,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
-const state={user:null,role:'customer',profile:null,stores:[],products:[],coupons:[],orders:[],cart:JSON.parse(localStorage.getItem('ws_cart')||'[]'),address:localStorage.getItem('ws_address')||'',category:'all',activeStoreId:null,appliedCoupon:null};
+const state={user:null,role:'customer',profile:null,stores:[],products:[],coupons:[],merchants:[],orders:[],cart:JSON.parse(localStorage.getItem('ws_cart')||'[]'),address:localStorage.getItem('ws_address')||'',category:'all',activeStoreId:null,appliedCoupon:null};
 const STATUS={pending:['قيد الانتظار','bg-amber-100 text-amber-800'],accepted:['تم القبول','bg-blue-100 text-blue-800'],preparing:['جاري التحضير','bg-indigo-100 text-indigo-800'],ready:['جاهز للاستلام','bg-cyan-100 text-cyan-800'],on_the_way:['في الطريق إليك','bg-purple-100 text-purple-800'],delivered:['تم التوصيل','bg-emerald-100 text-emerald-800'],cancelled:['ملغي','bg-rose-100 text-rose-800']};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>Number(n||0).toFixed(2).replace(/\.00$/,'')+' ج.م';
@@ -32,6 +32,9 @@ async function refreshCatalog(){
   db.from('ws_products').select('*').eq('is_available',true).order('created_at',{ascending:false}),
   db.from('ws_coupons').select('id,code,discount_type,discount_value,active,starts_at,ends_at').eq('active',true)
  ]);
+ const merchants=state.role==='admin'?await db.from('sh_profiles').select('id,full_name').eq('role','merchant').order('full_name',{ascending:true}):{data:[],error:null};
+ if(merchants.error)throw merchants.error;
+ state.merchants=merchants.data||[];
  results.forEach(r=>{if(r.error)throw r.error;});
  state.stores=(results[0].data||[]).map(s=>({...s,delivery_fee:Number(s.delivery_fee||0),delivery_time:s.delivery_time||'25-35 دقيقة'}));
  state.products=(results[1].data||[]).map(p=>({...p,store_id:p.shop_id,price:Number(p.price)}));
@@ -163,6 +166,7 @@ async function renderAdminView(){
  $('adminStats').innerHTML='<div class="bg-white border rounded-xl p-3"><div class="text-xs text-slate-500">إجمالي الطلبات</div><div class="font-extrabold text-xl">'+state.orders.length+'</div></div><div class="bg-white border rounded-xl p-3"><div class="text-xs text-slate-500">طلبات جديدة</div><div class="font-extrabold text-xl text-amber-600">'+pending+'</div></div><div class="bg-white border rounded-xl p-3"><div class="text-xs text-slate-500">إجمالي المبيعات</div><div class="font-extrabold text-xl text-emerald-600">'+money(revenue)+'</div></div><div class="bg-white border rounded-xl p-3"><div class="text-xs text-slate-500">عدد المتاجر</div><div class="font-extrabold text-xl">'+state.stores.length+'</div></div>';
  $('adminSub-orders').innerHTML=state.orders.map(o=>'<article class="bg-white border rounded-2xl p-4 space-y-2"><div class="flex flex-wrap justify-between gap-2"><b>طلب '+esc(o.order_number)+' · '+money(o.total)+'</b><select onchange="updateOrderStatus(\''+o.id+'\',this.value)" class="text-xs border rounded-lg px-2 py-1.5">'+Object.keys(STATUS).map(k=>'<option value="'+k+'" '+(o.status===k?'selected':'')+'>'+STATUS[k][0]+'</option>').join('')+'</select></div><p class="text-xs text-slate-500">'+esc(o.customer_name)+' · '+esc(o.customer_phone)+' · '+esc(o.sh_shops?.name||'متجر')+'</p><p class="text-xs">'+esc(o.delivery_address)+'</p><div class="text-xs">'+(o.ws_order_items||[]).map(i=>'<div>'+i.quantity+' × '+esc(i.product_name)+' — '+money(i.unit_price*i.quantity)+'</div>').join('')+'</div></article>').join('')||'<p class="text-sm text-slate-500">لا توجد طلبات بعد.</p>';
  $('newProdStore').innerHTML=state.stores.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join('');
+ $('newStoreMerchant').innerHTML='<option value="">بدون تاجر محدد</option>'+state.merchants.map(m=>'<option value="'+m.id+'">'+esc(m.full_name||'حساب تاجر')+'</option>').join('');
  $('adminCouponsList').innerHTML=state.coupons.map(c=>'<div class="bg-white border rounded-xl p-3 flex justify-between"><div><b>'+esc(c.code)+'</b> · '+esc(c.discount_type)+' · '+money(c.discount_value)+'</div><button onclick="deleteCoupon(\''+c.id+'\')" class="text-xs text-rose-600 font-bold">حذف</button></div>').join('')||'<p class="text-sm text-slate-500">لا توجد كوبونات.</p>';
  }catch(e){errorToast('تعذر تحميل لوحة الإدارة',e);}
 }
@@ -186,8 +190,9 @@ async function addStore(){
  if(state.role!=='admin')return toast('صلاحية الإدارة مطلوبة.');
  const name=$('newStoreName').value.trim(),phone=$('newStorePhone').value.trim(),address=$('newStoreAddress').value.trim(),category=$('newStoreCat').value,fee=Number($('newStoreFee').value||0);
  if(name.length<2||phone.replace(/\D/g,'').length<8||address.length<5||fee<0)return toast('أكمل اسم المتجر والهاتف والعنوان ورسوم التوصيل.');
- const r=await db.from('sh_shops').insert({name:name,phone:phone,address:address,category:category,delivery_fee:fee,status:'approved'});if(r.error)return errorToast('تعذر إضافة المتجر',r.error);
- $('newStoreName').value='';$('newStorePhone').value='';$('newStoreAddress').value='';await refreshCatalog();renderAdminView();toast('تم إضافة المتجر إلى قاعدة البيانات.');
+ const r=await db.from('sh_shops').insert({name:name,phone:phone,address:address,category:category,delivery_fee:fee,status:'approved'}).select('id').single();if(r.error)return errorToast('تعذر إضافة المتجر',r.error);
+ const merchantId=$('newStoreMerchant').value;if(merchantId){const own=await db.from('sh_shops').update({created_by:merchantId}).eq('id',r.data.id);if(own.error)return errorToast('تم إنشاء المتجر لكن تعذر إسناده للتاجر',own.error);}
+ $('newStoreName').value='';$('newStorePhone').value='';$('newStoreAddress').value='';$('newStoreMerchant').value='';await refreshCatalog();renderAdminView();toast('تم إضافة المتجر وإسناده بنجاح.');
 }
 async function addProduct(){
  if(state.role!=='admin')return toast('صلاحية الإدارة مطلوبة.');
