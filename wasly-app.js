@@ -196,13 +196,23 @@ async function addStore(){
  const merchantId=$('newStoreMerchant').value;if(merchantId){const own=await db.from('sh_shops').update({created_by:merchantId}).eq('id',r.data.id);if(own.error)return errorToast('تم إنشاء المتجر لكن تعذر إسناده للتاجر',own.error);}
  $('newStoreName').value='';$('newStorePhone').value='';$('newStoreAddress').value='';$('newStoreMerchant').value='';await refreshCatalog();renderAdminView();toast('تم إضافة المتجر وإسناده بنجاح.');
 }
+async function uploadProductImage(shopId,file){
+ if(!file)return null;
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw new Error('الصورة يجب أن تكون JPG أو PNG أو WebP وبحجم لا يتجاوز 5 ميجابايت.');
+ const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+ const path=shopId+'/'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+ext;
+ const up=await db.storage.from('wasly-products').upload(path,file,{contentType:file.type,upsert:false});
+ if(up.error)throw up.error;
+ return db.storage.from('wasly-products').getPublicUrl(path).data.publicUrl;
+}
 async function addProduct(){
  if(state.role!=='admin')return toast('صلاحية الإدارة مطلوبة.');
- const shop=$('newProdStore').value,name=$('newProdName').value.trim(),price=Number($('newProdPrice').value),qty=Number($('newProdQty').value||0),imageUrl=$('newProdImage').value.trim(),description=$('newProdDesc').value.trim();
+ const shop=$('newProdStore').value,name=$('newProdName').value.trim(),price=Number($('newProdPrice').value),qty=Number($('newProdQty').value||0),imageUrl=$('newProdImage').value.trim(),imageFile=$('newProdImageFile')?.files?.[0],description=$('newProdDesc').value.trim();
  if(!shop||name.length<2||!Number.isFinite(price)||price<=0||!Number.isInteger(qty)||qty<0)return toast('تحقق من المتجر والاسم والسعر والكمية.');
  if(imageUrl&&!/^https?:\/\//i.test(imageUrl))return toast('رابط الصورة يجب أن يبدأ بـ https:// أو http://');
- const r=await db.from('ws_products').insert({shop_id:shop,name,price,description,image_url:imageUrl||null,stock_quantity:qty,is_available:qty>0});if(r.error)return errorToast('تعذر إضافة المنتج',r.error);
- ['newProdName','newProdPrice','newProdQty','newProdImage','newProdDesc'].forEach(id=>$(id).value='');$('newProdQty').value='0';await refreshCatalog();renderAdminView();toast('تم حفظ المنتج وبيانات مخزونه.');
+ let finalImageUrl=imageUrl||null;try{if(imageFile)finalImageUrl=await uploadProductImage(shop,imageFile);}catch(e){return errorToast('تعذر رفع صورة المنتج',e);}
+ const r=await db.from('ws_products').insert({shop_id:shop,name,price,description,image_url:finalImageUrl,stock_quantity:qty,is_available:qty>0});if(r.error)return errorToast('تعذر إضافة المنتج',r.error);
+ ['newProdName','newProdPrice','newProdQty','newProdImage','newProdDesc'].forEach(id=>$(id).value='');if($('newProdImageFile'))$('newProdImageFile').value='';$('newProdQty').value='0';await refreshCatalog();renderAdminView();toast('تم حفظ المنتج وبيانات مخزونه.');
 }
 async function updateProductInventory(id){
  if(state.role!=='admin')return toast('صلاحية الإدارة مطلوبة.');
