@@ -80,8 +80,9 @@ function switchTab(tab){
 function setCategory(c){state.category=c;renderHome();}
 function renderHome(){
  const q=($('searchInput')?.value||'').trim().toLocaleLowerCase('ar');
- const visibleStores=state.role==='admin'?state.stores.filter(x=>x.status==='approved'&&x.is_open):state.stores;
- const visibleProducts=state.products.filter(p=>p.is_available&&p.stock_quantity>0);
+ const visibleStores=state.stores.filter(x=>x.status==='approved'&&x.is_open);
+ const publicShopIds=new Set(visibleStores.map(x=>x.id));
+ const visibleProducts=state.products.filter(p=>publicShopIds.has(p.store_id)&&p.is_available&&p.stock_quantity>0);
  document.querySelectorAll('.cat-btn').forEach(x=>{const active=x.dataset.cat===state.category;x.className='cat-btn shrink-0 px-4 py-2 rounded-xl text-sm font-bold border transition '+(active?'border-emerald-600 bg-emerald-600 text-white':'border-slate-200 bg-white text-slate-700');});
  const productCards=visibleProducts.filter(p=>!q||String(p.name||'').toLocaleLowerCase('ar').includes(q)||String(p.description||'').toLocaleLowerCase('ar').includes(q)).slice(0,8);
  $('trendingGrid').innerHTML=productCards.map(p=>'<article class="ws-product-card"><div class="ws-product-photo"><img loading="lazy" src="'+esc(p.image_url||'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=75')+'" alt="'+esc(p.name)+'"></div><div class="ws-product-info"><h4>'+esc(p.name)+'</h4><div class="flex items-center justify-between gap-2"><span class="ws-price">'+money(p.price)+'</span><button onclick="addToCart(\''+p.id+'\')" class="ws-add-btn" aria-label="أضف للسلة">+</button></div></div></article>').join('')||'<p class="text-sm text-slate-500 bg-white rounded-xl p-4">لا توجد منتجات متاحة حالياً. ستظهر المنتجات المعتمدة هنا تلقائياً.</p>';
@@ -91,7 +92,7 @@ function renderHome(){
  window.lucide&&window.lucide.createIcons();
 }
 function openStore(id){
- state.activeStoreId=id;const s=state.stores.find(x=>x.id===id);if(!s)return;
+ state.activeStoreId=id;const s=state.stores.find(x=>x.id===id);if(!s||s.status!=='approved'||!s.is_open)return toast('هذا المتجر غير متاح للطلب حالياً.');
  $('storeHeaderCard').innerHTML='<div class="h-40 sm:h-52 bg-slate-100"><img src="'+esc(s.image_url||'https://images.unsplash.com/photo-1604719312566-8912e9c8a213?w=900&q=80')+'" alt="'+esc(s.name)+'" class="w-full h-full object-cover"></div><div class="p-4"><h2 class="font-extrabold text-xl">'+esc(s.name)+'</h2><p class="text-xs text-slate-500 mt-1">'+esc(s.address||'')+' · التوصيل '+money(s.delivery_fee)+'</p></div>';
  $('storePrescriptionBox').classList.toggle('hidden',s.category!=='pharmacy');
  const ps=state.products.filter(p=>p.store_id===id&&p.is_available&&p.stock_quantity>0);
