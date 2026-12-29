@@ -48,7 +48,7 @@ async function refreshOrders(){
  if(state.role==='customer')q=q.eq('customer_id',state.user.id);
  else if(state.role==='driver')q=q.eq('courier_id',state.user.id);
  else if(state.role==='merchant'){
-  const shops=await db.from('sh_shops').select('id').eq('created_by',state.user.id);
+  const shops=await db.from('sh_shops').select('id').eq('merchant_id',state.user.id);
   if(shops.error)throw shops.error;const ids=(shops.data||[]).map(x=>x.id);if(!ids.length){state.orders=[];return;}
   q=q.in('shop_id',ids);
  } else if(state.role!=='admin'){state.orders=[];return;}
@@ -81,7 +81,7 @@ function setCategory(c){state.category=c;renderHome();}
 function renderHome(){
  const q=($('searchInput')?.value||'').trim().toLocaleLowerCase('ar');
  const visibleStores=state.role==='admin'?state.stores.filter(x=>x.status==='approved'&&x.is_open):state.stores;
- const visibleProducts=state.role==='admin'?state.products.filter(p=>p.is_available&&p.stock_quantity>0):state.products;
+ const visibleProducts=state.products.filter(p=>p.is_available&&p.stock_quantity>0);
  document.querySelectorAll('.cat-btn').forEach(x=>{const active=x.dataset.cat===state.category;x.className='cat-btn shrink-0 px-4 py-2 rounded-xl text-sm font-bold border transition '+(active?'border-emerald-600 bg-emerald-600 text-white':'border-slate-200 bg-white text-slate-700');});
  const productCards=visibleProducts.filter(p=>!q||String(p.name||'').toLocaleLowerCase('ar').includes(q)||String(p.description||'').toLocaleLowerCase('ar').includes(q)).slice(0,8);
  $('trendingGrid').innerHTML=productCards.map(p=>'<article class="ws-product-card"><div class="ws-product-photo"><img loading="lazy" src="'+esc(p.image_url||'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=75')+'" alt="'+esc(p.name)+'"></div><div class="ws-product-info"><h4>'+esc(p.name)+'</h4><div class="flex items-center justify-between gap-2"><span class="ws-price">'+money(p.price)+'</span><button onclick="addToCart(\''+p.id+'\')" class="ws-add-btn" aria-label="أضف للسلة">+</button></div></div></article>').join('')||'<p class="text-sm text-slate-500 bg-white rounded-xl p-4">لا توجد منتجات متاحة حالياً. ستظهر المنتجات المعتمدة هنا تلقائياً.</p>';
@@ -245,7 +245,7 @@ function renderAdminShops(){
 async function loadAdminShops(){if(state.role!=='admin')return;try{await refreshCatalog();renderAdminShops();}catch(e){errorToast('تعذر تحميل المتاجر',e);}}
 async function setShopStatus(id,status){if(state.role!=='admin'||!['approved','pending'].includes(status))return;const r=await db.from('sh_shops').update({status}).eq('id',id);if(r.error)return errorToast('تعذر تحديث اعتماد المتجر',r.error);await refreshCatalog();renderAdminShops();toast('تم تحديث حالة المتجر.');}
 async function toggleShopOpen(id,is_open){if(state.role!=='admin')return;const r=await db.from('sh_shops').update({is_open}).eq('id',id);if(r.error)return errorToast('تعذر تحديث حالة المتجر',r.error);await refreshCatalog();renderAdminShops();toast(is_open?'تم فتح المتجر':'تم إغلاق المتجر');}
-async function assignShopMerchant(id){if(state.role!=='admin')return;const merchant_id=$('shop-merchant-'+id).value||null;const r=await db.from('sh_shops').update({created_by:merchant_id}).eq('id',id);if(r.error)return errorToast('تعذر إسناد المتجر',r.error);await refreshCatalog();renderAdminShops();toast('تم تحديث التاجر المسؤول عن المتجر.');}
+async function assignShopMerchant(id){if(state.role!=='admin')return;const merchant_id=$('shop-merchant-'+id).value||null;const r=await db.from('sh_shops').update({merchant_id}).eq('id',id);if(r.error)return errorToast('تعذر إسناد المتجر',r.error);await refreshCatalog();renderAdminShops();toast('تم تحديث التاجر المسؤول عن المتجر.');}
 async function renderCourierView(){
  const ok=state.role==='driver';$('courierLoginCard').classList.toggle('hidden',ok);$('courierDashboard').classList.toggle('hidden',!ok);if(!ok)return;
  try{
@@ -267,8 +267,8 @@ async function addStore(){
  if(state.role!=='admin')return toast('صلاحية الإدارة مطلوبة.');
  const name=$('newStoreName').value.trim(),phone=$('newStorePhone').value.trim(),address=$('newStoreAddress').value.trim(),category=$('newStoreCat').value,fee=Number($('newStoreFee').value||0);
  if(name.length<2||phone.replace(/\D/g,'').length<8||address.length<5||fee<0)return toast('أكمل اسم المتجر والهاتف والعنوان ورسوم التوصيل.');
- const r=await db.from('sh_shops').insert({name:name,phone:phone,address:address,category:category,delivery_fee:fee,status:'approved'}).select('id').single();if(r.error)return errorToast('تعذر إضافة المتجر',r.error);
- const merchantId=$('newStoreMerchant').value;if(merchantId){const own=await db.from('sh_shops').update({created_by:merchantId}).eq('id',r.data.id);if(own.error)return errorToast('تم إنشاء المتجر لكن تعذر إسناده للتاجر',own.error);}
+ const r=await db.from('sh_shops').insert({name:name,phone:phone,address:address,category:category,delivery_fee:fee,status:'pending',is_open:false}).select('id').single();if(r.error)return errorToast('تعذر إضافة المتجر',r.error);
+ const merchantId=$('newStoreMerchant').value;if(merchantId){const own=await db.from('sh_shops').update({merchant_id:merchantId}).eq('id',r.data.id);if(own.error)return errorToast('تم إنشاء المتجر لكن تعذر إسناده للتاجر',own.error);}
  $('newStoreName').value='';$('newStorePhone').value='';$('newStoreAddress').value='';$('newStoreMerchant').value='';await refreshCatalog();renderAdminView();toast('تم إضافة المتجر وإسناده بنجاح.');
 }
 async function uploadProductImage(shopId,file){
@@ -325,7 +325,7 @@ async function renderMerchantView(){
  if(!login||!dash)return;
  login.classList.add('hidden');dash.classList.remove('hidden');
  try{
-  const shopRes=await db.from('sh_shops').select('*').eq('created_by',state.user.id).order('created_at',{ascending:false});
+  const shopRes=await db.from('sh_shops').select('*').eq('merchant_id',state.user.id).order('created_at',{ascending:false});
   if(shopRes.error)throw shopRes.error;
   state.stores=shopRes.data||[];
   const ids=state.stores.map(s=>s.id);
