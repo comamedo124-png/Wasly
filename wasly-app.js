@@ -267,7 +267,7 @@ async function addStore(){
  if(state.role!=='admin')return toast('صلاحية الإدارة مطلوبة.');
  const name=$('newStoreName').value.trim(),phone=$('newStorePhone').value.trim(),address=$('newStoreAddress').value.trim(),category=$('newStoreCat').value,fee=Number($('newStoreFee').value||0);
  if(name.length<2||phone.replace(/\D/g,'').length<8||address.length<5||fee<0)return toast('أكمل اسم المتجر والهاتف والعنوان ورسوم التوصيل.');
- const r=await db.from('sh_shops').insert({name:name,phone:phone,address:address,category:category,delivery_fee:fee,status:'pending',is_open:false}).select('id').single();if(r.error)return errorToast('تعذر إضافة المتجر',r.error);
+ const r=await db.from('sh_shops').insert({name:name,phone:phone,address:address,category:category,delivery_fee:fee,status:'pending',is_open:false,created_by:state.user.id}).select('id').single();if(r.error)return errorToast('تعذر إضافة المتجر',r.error);
  const merchantId=$('newStoreMerchant').value;if(merchantId){const own=await db.from('sh_shops').update({merchant_id:merchantId}).eq('id',r.data.id);if(own.error)return errorToast('تم إنشاء المتجر لكن تعذر إسناده للتاجر',own.error);}
  $('newStoreName').value='';$('newStorePhone').value='';$('newStoreAddress').value='';$('newStoreMerchant').value='';await refreshCatalog();renderAdminView();toast('تم إضافة المتجر وإسناده بنجاح.');
 }
