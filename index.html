@@ -134,12 +134,22 @@
     #cartModal>div:last-child{border-radius:0 20px 20px 0}
     button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(8,127,112,.28)!important;outline-offset:2px}
     img{max-width:100%}
+    /* Mobile navigation and consistent touch spacing */
+    .mobile-bottom-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:6px;padding:8px 9px max(8px,env(safe-area-inset-bottom));}
+    .mobile-bottom-nav .mobile-nav-btn{min-width:0;min-height:56px;padding:7px 3px;border-radius:13px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;font-size:11px;line-height:1.25;}
+    .mobile-bottom-nav .mobile-nav-btn i{width:21px;height:21px;flex:0 0 auto}
+    .mobile-bottom-nav .mobile-nav-btn.text-emerald-600{background:#eaf7f3;color:#087f70!important}
+    .mobile-bottom-nav .mobile-nav-btn.text-slate-500{background:transparent}
+    .view-section button{line-height:1.45}
+    .view-section .flex.flex-wrap{row-gap:10px}
+    .view-section .admin-sub-btn{min-height:42px;padding-inline:14px!important}
     @media(max-width:640px){
       .view-section h2{font-size:20px}
       #view-admin #adminDashboard,#view-courier #courierDashboard{padding:10px;border-radius:17px}
       #cartModal>div:last-child{border-radius:18px 18px 0 0;top:auto;height:min(92dvh,850px);width:100%;max-width:none}
-      nav.fixed{padding-bottom:max(8px,env(safe-area-inset-bottom))}
-      body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+      body{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+      .view-section button{min-height:42px}
+      .mobile-bottom-nav .mobile-nav-btn{font-size:10px}
     }
 
   </style>
@@ -456,7 +466,7 @@
   </div>
 
   <!-- Mobile Bottom Navigation -->
-  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 grid grid-cols-5 py-2 text-xs font-bold">
+  <nav aria-label="القائمة الرئيسية السفلية" class="mobile-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 text-xs font-bold">
     <button onclick="switchTab('home')" data-tab="home" class="mobile-nav-btn flex flex-col items-center gap-0.5 text-emerald-600">
       <i data-lucide="home" class="w-5 h-5"></i><span>الرئيسية</span>
     </button>
