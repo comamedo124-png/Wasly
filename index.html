@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://unpkg.com/lucide@latest"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body { font-family: 'Cairo', sans-serif; background-color: #f8fafc; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -117,6 +117,31 @@
     }
     @media(max-width:370px){#storesGrid{grid-template-columns:1fr!important}.ws-category-tile b{font-size:12px}}
 
+  
+    /* Unified Wasly design system for every role */
+    :root{--ws-primary:#087f70;--ws-primary-dark:#075d55;--ws-accent:#f2a93b;--ws-ink:#173432;--ws-muted:#73827f;--ws-line:#e5ecea;--ws-surface:#fff;--ws-bg:#f5f8f7;--ws-radius:18px;--ws-shadow:0 6px 22px rgba(20,55,50,.055)}
+    body{background:var(--ws-bg);color:var(--ws-ink)}
+    .view-section:not(#view-home){color:var(--ws-ink)}
+    .view-section h2,.view-section h3,.view-section h4{letter-spacing:-.015em}
+    .view-section [class*="rounded-2xl"][class*="bg-white"],.view-section [class*="rounded-xl"][class*="bg-white"]{border-color:var(--ws-line)!important;box-shadow:var(--ws-shadow)}
+    #view-store #storeHeaderCard,#view-merchant #merchantDashboard,#view-courier #courierDashboard,#view-admin #adminDashboard{border-radius:22px}
+    #view-merchant,#view-courier,#view-admin{padding-bottom:24px}
+    #view-merchant input,#view-merchant select,#view-merchant textarea,#view-courier input,#view-courier select,#view-courier textarea,#view-admin input,#view-admin select,#view-admin textarea{border-radius:12px!important}
+    #view-merchant button.bg-emerald-600,#view-courier button.bg-emerald-600,#view-admin button.bg-emerald-600,#view-admin button.bg-slate-900{border-radius:12px;font-weight:800}
+    #view-merchant article,#view-courier article,#view-admin article{border-radius:16px}
+    .nav-btn,.mobile-nav-btn{transition:color .18s,background .18s}
+    header,nav.fixed{border-color:var(--ws-line)!important}
+    #cartModal>div:last-child{border-radius:0 20px 20px 0}
+    button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(8,127,112,.28)!important;outline-offset:2px}
+    img{max-width:100%}
+    @media(max-width:640px){
+      .view-section h2{font-size:20px}
+      #view-admin #adminDashboard,#view-courier #courierDashboard{padding:10px;border-radius:17px}
+      #cartModal>div:last-child{border-radius:18px 18px 0 0;top:auto;height:min(92dvh,850px);width:100%;max-width:none}
+      nav.fixed{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+      body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+    }
+
   </style>
 </head>
 <body class="text-slate-800 pb-20 md:pb-6">
@@ -169,7 +194,7 @@
             <input id="searchInput" type="text" oninput="renderHome()" placeholder="بتدور على إيه؟ منتج أو متجر أو مطعم..." class="w-full">
           </div>
         </div>
-        <div class="ws-hero-art"><img src="https://images.unsplash.com/photo-1542838132-92c53300491e?w=760&q=85" alt="تسوق المنتجات الطازجة"></div>
+        <div class="ws-hero-art"><img src="https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=640&q=68" alt="تسوق المنتجات الطازجة"></div>
       </section>
 
       <section>
@@ -450,6 +475,6 @@
   <!-- Toast -->
   <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-lg hidden"></div>
 
-  <script src="./wasly-app.js"></script>
+  <script defer src="./wasly-app.js"></script>
 </body>
 </html>
